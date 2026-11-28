@@ -1,7 +1,7 @@
 # HANDOVER: tincan (game #1: Zip)
 
 > Read this first in any new session. It describes the current state of the code, infrastructure, secrets handling and known gaps.
-> **Last updated:** 2026-11-29 (after initial build, GitHub push, Vercel production deploy, CI/CD set-up).
+> **Last updated:** 2026-11-29 (after the "oat & blush" design makeover: can characters, launch art, motion system; commit `d1727b8`, deployed to Vercel production).
 > See the **Session protocol** at the end; it is mandatory.
 
 ---
@@ -27,6 +27,7 @@
   - A scheduler adds **5 per difficulty per day**, spread across 15 slots.
   - An **admin dashboard** (`/admin`) controls generation, the schedule, retention and level deletion.
 - **Brand config:** `src/config/brand.ts`. Full design and rationale: `PLAN.md` (about 1,450 lines). Build log and agent ownership: `SPRINTS.md`.
+- **Visual design (current, v2):** **`DESIGN.md`**. It overrides PLAN §2.9/§3 wherever they differ. Read it before any UI work: principles, the "oat & blush" palette table, file ownership, and the component contracts (CanBuddy/CanPair, playLaunch, Reveal, AmbientBackground).
 
 ## 2. Status (2026-11-29)
 
@@ -38,9 +39,10 @@
 | LLM level pipeline (`src/server/llm`, `src/server/levels`) | ✅ Done and tested against real Groq and NIM. |
 | Scheduler tick + admin dashboard (`src/server/scheduler`, `src/app/admin`) | ✅ Done. Admin pages render and the tick works. Admin Server Action buttons have **not** been clicked through in a browser yet. |
 | UI: design system, mobile shell, launch animation, PWA (Serwist), auth screens, board | ✅ Done. |
+| **Design makeover v2 ("oat & blush", 2026-11-29)** | ✅ Done and deployed (`d1727b8`). New palette (light, plus the "cocoa night" dark theme). Tin-can **characters** (`CanBuddy`/`CanPair` + `rig.ts`). Launch art that **plays on every cold start** and on login/signup/logout. Reveal entrances and view transitions, ambient backgrounds, a knot-on-a-string tab bar and a tactile UI kit. Every portal, game, match and entry page has been redesigned. Checked with phone-size screenshots in both themes; **not yet tried on real phones**. |
 | Portal: onboarding, home, us, history and analytics, settings, solo, offline pack, presence | ✅ Done. API smoke-tested only. |
 | Realtime race: setup, invites, lobby, countdown, race, give-up, results, final | ✅ Done. API e2e passed (57 checks). The **UI has not been tested on two real devices yet**; the user is testing it. |
-| Unit tests | ✅ 160 passing (16 files). Typecheck and lint clean. `next build` passes. |
+| Unit tests | ✅ 160 passing (16 files). Typecheck and lint clean (lint ignores `.agents/**` and `skills/**`). `next build` passes. |
 | Level pool | About 71+ active levels after the seed (23 easy, 23 medium, 25 hard across 6×6 and 7×7; 4 are engine-made fallbacks). It grows by 15 a day. |
 | GitHub | ✅ Pushed to `main` at https://github.com/sohammmzzz/ZIP_mp. |
 | Vercel production | ✅ Live at https://tincan-rust.vercel.app. |
@@ -53,11 +55,20 @@
 4. Supabase dashboard settings to confirm:
    - Auth → Email → **"Confirm email" off** (a safety net; signup uses the admin API with `email_confirm: true`);
    - Realtime → **untick "Allow public access"**.
-5. **Reduced-motion:** the in-app override covers Motion and CSS, but `PageTransition`, `Sheet` and `Toast` only follow the OS setting.
+5. **Reduced motion:** ✅ fixed in v2. `AppProviders` reads the in-app "calm" pref, sets `<html data-motion="reduce">` and `MotionConfig reducedMotion="always"`. Use `useCalm()` (`src/components/providers/useCalm.ts`), not `useReducedMotion()`. CSS honours both `data-motion="reduce"` and `"reduced"`.
 6. **7×7 easy engine-fallback levels** average about 20 checkpoints. Tune `difficultyParams` in `engine/algo/generate.ts` if needed.
 7. **Missed scheduler slots** (no tick before local midnight) are skipped, not caught up.
 8. **Web push** for invites is not built; it's optional in `PLAN.md`.
-9. **The launch animation** doesn't hold on the logo while the app loads; it simply ends on time.
+9. **Launch animation (v2):**
+   - It plays once per app launch, using the sessionStorage key `tincan:launch:session` set by the pre-paint script in `src/app/layout.tsx`.
+   - It skips `/admin`, `/dev`, `/offline` and `/serwist`.
+   - `playLaunch('hello'|'goodbye')` from `src/lib/launch.ts` replays it. It resolves once the screen is covered; navigate after that.
+   - On a cold start it holds on the logo until `readyState` is complete (capped at 2s).
+   - If hydration is later than about 4.2s, the CSS failsafe has already hidden it and it doesn't play.
+10. **Hydration warning on /settings (harmless):** one React #418 text-mismatch warning remains. React re-renders that tree on the client and nothing visible changes. The timezone `<select>` list was one cause and is fixed; the other source was not found. Suspects: the can-face toggles or the WearingCan emoji in SettingsScreen.
+11. **Can placements:** a bare `Can` without `facing` is front-facing with no string hole. With `facing="right"`, the hole is at x = cx + 0.37·w, y = top + 0.56·h. Art that attaches a string must pass `facing`.
+12. **Installed PWAs** get v2 through the update toast. The home-screen icon may need a reinstall to change.
+13. **Local uncommitted files (intentional):** `PLAN.md` edits, and the skill folders `.agents/`, `skills/` and `skills-lock.json`.
 
 ## 3. Stack & architecture
 
@@ -98,7 +109,11 @@ src/games/path/engine/   pure-TS engine (shared contract in types.ts)
 src/games/path/{components,hooks,match}/   Board, usePathInput, useBoardState, SoloGame, match state machine/store/channel
 src/server/              server-only: auth guards, llm/, levels/ (gate, pipeline, store), scheduler/ (tick, slots, retention), match/, admin/
 src/lib/                 supabase clients (client/server/admin), auth/username, db types & rpc-errors, presence, offline-pack, storage, clock, pwa, haptics
-src/components/          ui/, shell/ (AppBar, BottomTabBar, LaunchAnimation…), brand/, pwa/, auth/, match/, portal/
+src/components/          ui/, shell/ (AppBar, BottomTabBar, LaunchAnimation, PageTransition, Reveal, AmbientBackground…),
+                         brand/ (Can, CanBuddy+CanPair, rig.ts, Logo), pwa/, auth/ (AuthShell, AuthBuddy, FormNote…),
+                         match/, portal/ (bits/: CountUp, TugString, sky, cans), providers/ (AppProviders, useCalm)
+src/styles/              motion.ts (tokens: ease.out, spring.*, stagger) + per-area CSS: brand, shell, portal, game, entry
+                         (imported by src/app/globals.css, which holds the frozen palette tokens)
 supabase/migrations/     0001_init, 0002_scheduler, 0003_rls, 0004_functions, 0005_scheduler_defaults
 scripts/                 db-migrate, create-admin, seed-levels, llm-probe, tick-local, e2e-match, e2e-portal, gen-icons
 tests/unit/              engine, llm, scheduler, match, portal  (vitest)
@@ -189,6 +204,7 @@ tests/unit/              engine, llm, scheduler, match, portal  (vitest)
 - **Production URL:** https://tincan-rust.vercel.app.
 - **Deploys:**
   - `vercel.json` sets `git.deploymentEnabled: false`, so **Vercel does not auto-deploy on push**. Deploys go through CI after the tests pass, or by hand with `vercel deploy --prod --yes`.
+  - **Last production deploy:** 2026-11-29, by hand via the CLI (design v2, commit `d1727b8`), because CI still lacks `VERCEL_TOKEN`.
   - **Schedules:** `scheduler-tick`, `*/15 * * * *`, POST `/api/internal/scheduler/tick`. Vercel sends `CRON_SECRET` as the bearer token.
 - **Past deploy issues, now fixed:**
   - **Missing esbuild:** `esbuild-wasm` must be a dependency for Serwist, because Vercel blocks esbuild's postinstall.
