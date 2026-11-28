@@ -6,5 +6,8 @@
       "path": "/api/internal/scheduler/tick",
       "requestMethod": "POST"
     }
+  },
+  "git": {
+    "deploymentEnabled": false
   }
 }

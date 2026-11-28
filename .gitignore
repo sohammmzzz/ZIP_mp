@@ -47,3 +47,6 @@ supabase.txt
 /test-results/
 /playwright-report/
 !.env.example
+
+# personal notes
+gitthub.txt
