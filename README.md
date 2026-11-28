@@ -24,4 +24,4 @@ Checks: `npm run typecheck`, `npm run lint`, `npm test`.
 
 ## CI/CD
 
-`.github/workflows/ci-cd.yml` runs typecheck, lint and unit tests on every push and PR to `main`. On `main`, if they pass, it builds and deploys to Vercel production. Required GitHub secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
+`.github/workflows/ci-cd.yml` runs typecheck, lint and unit tests on every push and PR to `main`. On `main`, if they pass, it builds and deploys to Vercel production. Required GitHub secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` (deploy is skipped with a warning if the token is missing). Production: https://tincan-rust.vercel.app

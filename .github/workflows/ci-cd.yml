@@ -37,15 +37,30 @@ jobs:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
+      - name: Check Vercel token
+        id: token
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::warning::VERCEL_TOKEN secret is not set - skipping deploy. Add it under Settings > Secrets and variables > Actions."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
+        if: steps.token.outputs.ok == 'true'
       - uses: actions/setup-node@v4
+        if: steps.token.outputs.ok == 'true'
         with:
           node-version: 24
           cache: npm
-      - run: npm install --global vercel@latest
+      - if: steps.token.outputs.ok == 'true'
+        run: npm install --global vercel@latest
       - name: Pull Vercel project settings & env
+        if: steps.token.outputs.ok == 'true'
         run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
       - name: Build
+        if: steps.token.outputs.ok == 'true'
         run: vercel build --prod --token="$VERCEL_TOKEN"
       - name: Deploy
+        if: steps.token.outputs.ok == 'true'
         run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
