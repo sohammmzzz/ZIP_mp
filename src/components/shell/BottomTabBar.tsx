@@ -19,8 +19,11 @@ export interface TabDef {
 export const DEFAULT_TABS: TabDef[] = [
   { href: '/home', label: 'Home', icon: 'home', match: ['/home'] },
   { href: '/games/path', label: 'Play', icon: 'play', match: ['/games'] },
-  { href: '/history', label: 'Us', icon: 'heart', match: ['/history', '/settings', '/us'] },
+  { href: '/us', label: 'Us', icon: 'heart', match: ['/us', '/history', '/settings'] },
 ];
+
+/** Screens where the bar steps aside (PLAN §2.0: hidden during a match; onboarding is a focused flow). */
+export const TABBAR_HIDDEN_ON = ['/games/path/match', '/onboarding', '/admin'];
 
 export const TABBAR_HEIGHT = 64;
 
@@ -28,17 +31,20 @@ export const TABBAR_HEIGHT = 64;
  * Bottom tab bar: Home · Play · Us. Publishes its height as `--tabbar-h` so toasts sit above it.
  * Don't render it inside a match or on admin pages (PLAN §2.0).
  */
-export function BottomTabBar({ tabs = DEFAULT_TABS }: { tabs?: TabDef[] }) {
+export function BottomTabBar({ tabs = DEFAULT_TABS, hiddenOn = TABBAR_HIDDEN_ON }: { tabs?: TabDef[]; hiddenOn?: string[] }) {
   const pathname = usePathname() ?? '';
   const activeIdx = tabs.findIndex((t) => t.match.some((p) => pathname === p || pathname.startsWith(p + '/')));
+  const hidden = hiddenOn.some((p) => pathname === p || pathname.startsWith(p + '/'));
 
   useEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty('--tabbar-h', `${TABBAR_HEIGHT}px`);
+    root.style.setProperty('--tabbar-h', hidden ? '0px' : `${TABBAR_HEIGHT}px`);
     return () => {
       root.style.setProperty('--tabbar-h', '0px');
     };
-  }, []);
+  }, [hidden]);
+
+  if (hidden) return null;
 
   return (
     <>

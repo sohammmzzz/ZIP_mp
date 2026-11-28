@@ -24,21 +24,36 @@ type State =
 
 const CODE_RE = /^[A-Z0-9]{4,12}$/;
 
+interface PeekResponse {
+  valid: boolean;
+  expiresAt: string | null;
+  inviter: { id: string; username: string; displayName: string; emoji: string | null };
+}
+
 /** "{name} saved you a seat": invite landing. The code survives signup via sessionStorage. */
 export function JoinInvite({ code: rawCode }: { code: string }) {
   const code = rawCode.toUpperCase().replace(/[^A-Z0-9]/g, '');
   const router = useRouter();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [inviter, setInviter] = useState<{ displayName: string; emoji: string | null } | null>(null);
+  /** GET /api/partner/peek result: 'missing' (no such code) · 'expired' · 'valid' */
+  const [peek, setPeek] = useState<'unknown' | 'valid' | 'expired' | 'missing'>('unknown');
   const valid = CODE_RE.test(code);
 
   useEffect(() => {
     if (!valid) return;
     session.set(KEYS.joinCode, code);
     let alive = true;
-    authApi
-      .invitePreview(code)
-      .then((r) => alive && setInviter(r.inviter))
+    fetch(`/api/partner/peek?code=${encodeURIComponent(code)}`, { cache: 'no-store', headers: { accept: 'application/json' } })
+      .then(async (res) => {
+        if (!alive) return;
+        if (res.status === 404) return setPeek('missing');
+        if (!res.ok) return;
+        const r = (await res.json()) as PeekResponse;
+        if (!alive) return;
+        setInviter({ displayName: r.inviter.displayName, emoji: r.inviter.emoji ?? null });
+        setPeek(r.valid ? 'valid' : 'expired');
+      })
       .catch(() => {});
     authApi
       .me()
@@ -112,6 +127,13 @@ export function JoinInvite({ code: rawCode }: { code: string }) {
       )}
 
       <div className="mt-auto flex flex-col gap-3 pt-8">
+        {(peek === 'expired' || peek === 'missing') && state.kind !== 'connected' && state.kind !== 'paired' && (
+          <p role="status" className="rounded-2xl bg-surface-2 px-4 py-3 text-center text-[15px] text-ink">
+            {peek === 'expired'
+              ? `this invite has run out. ask ${name} for a fresh code (they last 7 days).`
+              : "we can't find that code. double-check it with your person?"}
+          </p>
+        )}
         {state.kind === 'loading' && <div className="h-[54px]" />}
         {state.kind === 'guest' && (
           <>
