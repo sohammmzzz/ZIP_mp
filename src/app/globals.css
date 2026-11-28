@@ -1,26 +1,402 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Dark variant follows the resolved theme: system preference unless overridden by data-theme. */
+@custom-variant dark {
+  :root[data-theme="dark"] & {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) & {
+      @slot;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ───────────────────────── palette (PLAN §2.9) ───────────────────────── */
+:root {
+  --bg: #fbf7f2; /* warm paper */
+  --bg-deep: #f3ece3; /* desktop backdrop around the column */
+  --surface: #ffffff;
+  --surface-2: #f6f0e9; /* quiet fills: chips, tracks */
+  --ink: #2a2430;
+  --muted: #736979; /* AA on --bg (PLAN suggests #8A8090; darkened slightly for 4.5:1) */
+  --faint: #b3a9b6;
+  --line: #e9e1d8;
+  --wall: #2a2430;
+  --you: #e2725b; /* terracotta rose */
+  --you-ink: #b8513c; /* rose text on paper (AA) */
+  --them: #7c8ce0; /* periwinkle */
+  --them-ink: #5465c2;
+  --ok: #5baa8a;
+  --warn: #d08a3c;
+  --scrim: 42 36 48; /* rgb triplet for backdrops */
+  --shadow: 0 1px 2px rgb(42 36 48 / 0.04), 0 8px 24px -12px rgb(42 36 48 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(42 36 48 / 0.05), 0 16px 32px -14px rgb(42 36 48 / 0.18);
+  --tabbar-h: 0px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1c1820; /* plum night */
+    --bg-deep: #151218;
+    --surface: #26212b;
+    --surface-2: #2e2833;
+    --ink: #f2ece6;
+    --muted: #9c93a2;
+    --faint: #5e5565;
+    --line: #3a3340;
+    --wall: #f2ece6;
+    --you: #f08c78;
+    --you-ink: #f4a08f;
+    --them: #97a4f0;
+    --them-ink: #aab5f4;
+    --ok: #6cc09c;
+    --warn: #e2a25c;
+    --scrim: 8 6 10;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+    --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.25), 0 16px 32px -14px rgb(0 0 0 / 0.6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1c1820;
+  --bg-deep: #151218;
+  --surface: #26212b;
+  --surface-2: #2e2833;
+  --ink: #f2ece6;
+  --muted: #9c93a2;
+  --faint: #5e5565;
+  --line: #3a3340;
+  --wall: #f2ece6;
+  --you: #f08c78;
+  --you-ink: #f4a08f;
+  --them: #97a4f0;
+  --them-ink: #aab5f4;
+  --ok: #6cc09c;
+  --warn: #e2a25c;
+  --scrim: 8 6 10;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.25), 0 16px 32px -14px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-deep: var(--bg-deep);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-wall: var(--wall);
+  --color-you: var(--you);
+  --color-you-ink: var(--you-ink);
+  --color-them: var(--them);
+  --color-them-ink: var(--them-ink);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-dm-mono), ui-monospace, monospace;
+
+  --shadow-soft: var(--shadow);
+  --shadow-lift: var(--shadow-lift);
+}
+
+@theme {
+  --radius-cell: 10px;
+  --radius-card: 22px;
+  --radius-sheet: 28px;
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
+
+  --animate-breathe: breathe 2400ms var(--ease-standard) infinite;
+  --animate-rise: rise 220ms var(--ease-standard) both;
+
+  @keyframes breathe {
+    0%,
+    100% {
+      transform: scale(1);
+      opacity: 0.7;
+    }
+    50% {
+      transform: scale(1.15);
+      opacity: 1;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+/* ───────────────────────── utilities ───────────────────────── */
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@utility px-safe {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+@utility min-h-screen-d {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+@utility h-screen-d {
+  height: 100vh;
+  height: 100dvh;
+}
+@utility tap {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+@utility no-select {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+@utility font-soft {
+  /* Fraunces' SOFT axis rounds the terminals: friendlier numerals and headings. */
+  font-variation-settings: "SOFT" 100, "WONK" 0;
+}
+
+/* ───────────────────────── base ───────────────────────── */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    background: var(--bg-deep);
+  }
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--bg-deep);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-variation-settings: "SOFT" 100, "WONK" 0;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button,
+  a,
+  [role="button"],
+  input,
+  label,
+  select {
+    touch-action: manipulation;
+  }
+  :focus-visible {
+    outline: 2px solid var(--you);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--you) 28%, transparent);
+  }
+}
+
+/* The app column: phone-width, centred on desktop, paper background. */
+.app-column {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  margin-inline: auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  isolation: isolate;
+}
+@media (min-width: 520px) {
+  .app-column {
+    box-shadow: 0 0 0 1px var(--line), 0 30px 80px -40px rgb(42 36 48 / 0.25);
+  }
+}
+
+/* Paper grain: an almost invisible dotted texture. */
+.paper {
+  background-color: var(--bg);
+  background-image: radial-gradient(color-mix(in oklab, var(--ink) 5%, transparent) 0.6px, transparent 0.7px);
+  background-size: 14px 14px;
+}
+
+/* Breathing presence dot; pauses when the tab is hidden (data-hidden on <html>). */
+.breathe {
+  animation: var(--animate-breathe);
+  transform-origin: center;
+}
+:root[data-hidden] .breathe {
+  animation-play-state: paused;
+}
+
+/* Hover bonuses only where hovering exists (PLAN §2.0). */
+@media (hover: hover) and (pointer: fine) {
+  .hover-lift {
+    transition: transform 220ms var(--ease-standard), box-shadow 220ms var(--ease-standard);
+  }
+  .hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lift);
+  }
+}
+
+/* Board surface: no scrolling, zooming, selection or callouts while drawing. */
+.board-surface {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.board-surface:focus-visible {
+  outline: 2px solid var(--you);
+  outline-offset: 4px;
+  border-radius: 18px;
+}
+
+/* ───────────────────────── board micro-interactions (§3.3) ───────────────────────── */
+/* #2 cell filled: fade in + pulse to 1.04 */
+.cell-tint {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cell-fill 140ms var(--ease-standard);
+}
+@keyframes cell-fill {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+/* #5 blocked move: target nudges 2px (~4 viewBox units) then fades */
+.cell-nudge {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cell-nudge 360ms var(--ease-standard) forwards;
+}
+@keyframes cell-nudge {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  15% {
+    transform: translateX(-4px);
+  }
+  35% {
+    transform: translateX(4px);
+  }
+  55% {
+    transform: translateX(-2px);
+  }
+  70% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* #6 completion: the thread tightens */
+.thread-tighten {
+  animation: thread-tighten 520ms var(--ease-standard);
+}
+@keyframes thread-tighten {
+  0% {
+    stroke-width: 30;
+  }
+  45% {
+    stroke-width: 37;
+  }
+  100% {
+    stroke-width: 30;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cell-tint,
+  .thread-tighten {
+    animation: none;
+  }
+  .cell-nudge {
+    animation: cell-nudge-fade 360ms linear forwards;
+  }
+  @keyframes cell-nudge-fade {
+    0%,
+    60% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+}
+
+/* ───────────────────────── launch animation ───────────────────────── */
+.launch-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--bg);
+  display: grid;
+  place-items: center;
+  /* Failsafe: if JS never runs, get out of the way after 4.5s. */
+  animation: launch-failsafe 300ms ease 4.5s forwards;
+}
+:root[data-launch="skip"] .launch-overlay {
+  display: none;
+}
+@keyframes launch-failsafe {
+  to {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+/* ───────────────────────── reduced motion ───────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .breathe {
+    animation: none;
+    opacity: 1;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
 }
