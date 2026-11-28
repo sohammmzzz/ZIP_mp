@@ -3,49 +3,13 @@
 import { m } from 'motion/react';
 import { cx } from '@/components/ui/cx';
 import { formatDuration } from '../lib/time';
+import { TugString } from '../bits/TugString';
 import type { BucketAvg, WeekBucket } from '../lib/stats';
 import { useCalmMotion } from '../MotionPrefs';
 
-/** Head-to-head: one rounded bar split rose (you) · line (ties) · periwinkle (them). */
-export function HeadToHeadBar({ me, them, ties, myName, theirName }: { me: number; them: number; ties: number; myName: string; theirName: string }) {
-  const calm = useCalmMotion();
-  const total = me + them + ties;
-  const pct = (n: number) => (total ? (n / total) * 100 : 0);
-  const seg = (w: number, cls: string, delay: number) => (
-    <m.span
-      className={cx('block h-full origin-left', cls)}
-      style={{ width: `${w}%` }}
-      initial={calm ? false : { scaleX: 0 }}
-      animate={{ scaleX: 1 }}
-      transition={{ duration: 0.6, delay, ease: [0.2, 0, 0, 1] }}
-    />
-  );
-  return (
-    <div>
-      <div className="flex items-baseline justify-between text-[15px]">
-        <span className="text-you-ink">
-          you <b className="font-display text-[22px] font-soft tabular">{me}</b>
-        </span>
-        {ties > 0 && <span className="text-[13px] text-muted">{ties} {ties === 1 ? 'tie' : 'ties'}</span>}
-        <span className="text-them-ink">
-          <b className="font-display text-[22px] font-soft tabular">{them}</b> {theirName}
-        </span>
-      </div>
-      <div
-        className="mt-2 flex h-3 overflow-hidden rounded-full bg-surface-2"
-        role="img"
-        aria-label={`${myName} ${me} wins, ${theirName} ${them} wins, ${ties} ties`}
-      >
-        {total ? (
-          <>
-            {seg(pct(me), 'bg-you', 0.05)}
-            {seg(pct(ties), 'bg-faint/60', 0.15)}
-            {seg(pct(them), 'bg-them', 0.25)}
-          </>
-        ) : null}
-      </div>
-    </div>
-  );
+/** Head-to-head: a tug-of-war string whose knot slides toward whoever leads (DESIGN §1). */
+export function HeadToHeadBar({ me, them, ties, myName, theirName, compact }: { me: number; them: number; ties: number; myName: string; theirName: string; compact?: boolean }) {
+  return <TugString me={me} them={them} ties={ties} myName={myName} theirName={theirName} compact={compact} />;
 }
 
 /** Match wins per week: paired bars, last 8 weeks. */

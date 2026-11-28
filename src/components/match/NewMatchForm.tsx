@@ -21,6 +21,42 @@ import { realtimeClient } from '@/games/path/match/realtime';
 import { dur, ease } from '@/styles/motion';
 import { useOnline } from './useOnline';
 
+const BEAD_MAX = 12;
+
+/** best-of as beads on a string: one bead per round, popping in from the left (stagger by distance). */
+function RoundBeads({ n }: { n: number }) {
+  const reduce = useReducedMotion();
+  const shown = Math.min(n, BEAD_MAX);
+  const gap = 200 / (BEAD_MAX + 1);
+  return (
+    <div className="flex items-center gap-2" aria-hidden>
+      <svg viewBox="0 0 200 20" className="h-6 flex-1 overflow-visible">
+        <path d="M0 8 Q100 16 200 8" fill="none" stroke="var(--latte)" strokeWidth={1.5} strokeLinecap="round" />
+        {Array.from({ length: shown }, (_, i) => {
+          const x = gap * (i + 1);
+          const y = 8 + 8 * (1 - Math.pow((x - 100) / 100, 2)) * 0.95;
+          return (
+            <m.circle
+              key={i}
+              className="zip-bead"
+              cx={x}
+              cy={y}
+              r={5}
+              fill={i % 2 ? 'var(--them)' : 'var(--you)'}
+              stroke="var(--surface)"
+              strokeWidth={1.5}
+              initial={reduce ? false : { scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 18, delay: i * 0.04 }}
+            />
+          );
+        })}
+      </svg>
+      {n > BEAD_MAX && <span className="text-[13px] tabular text-muted">+{n - BEAD_MAX}</span>}
+    </div>
+  );
+}
+
 interface Me {
   user: { id: string; displayName: string } | null;
   partner: { id: string; displayName: string; emoji: string } | null;
@@ -130,6 +166,7 @@ export function NewMatchForm() {
         <section className="flex flex-col gap-2">
           <h2 className="text-[13px] font-medium uppercase tracking-wide text-muted">grid</h2>
           <Segmented
+            className="zip-seg"
             label="grid size"
             size="lg"
             value={grid}
@@ -143,7 +180,7 @@ export function NewMatchForm() {
 
         <section className="flex flex-col gap-2">
           <h2 className="text-[13px] font-medium uppercase tracking-wide text-muted">difficulty</h2>
-          <Segmented label="difficulty" size="lg" value={diff} onChange={setDiff} options={DIFFS} />
+          <Segmented className="zip-seg" label="difficulty" size="lg" value={diff} onChange={setDiff} options={DIFFS} />
           <p className="h-4 text-[13px] text-muted">
             {diff === 'mix' ? 'mix = a fresh random difficulty each round' : ' '}
           </p>
@@ -161,11 +198,12 @@ export function NewMatchForm() {
                   role="radio"
                   aria-checked={on}
                   onClick={() => {
+                    haptic('tick');
                     setCustom(false);
                     setRounds(n);
                   }}
                   className={cx(
-                    'flex h-12 min-w-12 shrink-0 items-center justify-center rounded-full px-4 text-[16px] tabular tap transition-colors duration-150 active:scale-95',
+                    'zip-key flex h-12 min-w-12 shrink-0 items-center justify-center rounded-full px-4 text-[16px] tabular tap transition-colors duration-150 active:scale-95',
                     on ? 'bg-ink text-bg' : 'bg-surface-2 text-ink',
                   )}
                 >
@@ -182,7 +220,7 @@ export function NewMatchForm() {
                 setCustom(true);
               }}
               className={cx(
-                'flex h-12 shrink-0 items-center justify-center rounded-full px-4 text-[16px] tap transition-colors duration-150 active:scale-95',
+                'zip-key flex h-12 shrink-0 items-center justify-center rounded-full px-4 text-[16px] tap transition-colors duration-150 active:scale-95',
                 custom ? 'bg-ink text-bg' : 'bg-surface-2 text-ink',
               )}
             >
@@ -209,6 +247,7 @@ export function NewMatchForm() {
               </m.div>
             )}
           </AnimatePresence>
+          <RoundBeads n={rounds} />
           <p className={cx('text-[13px]', roundsError ? 'text-you-ink' : 'text-muted')}>
             {roundsError ?? `best of ${rounds}. every round is played; most points wins.`}
           </p>

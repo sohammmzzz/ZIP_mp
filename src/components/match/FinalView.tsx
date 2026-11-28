@@ -2,7 +2,8 @@
 
 import { m, useReducedMotion } from 'motion/react';
 import { useEffect } from 'react';
-import { Can, KNOT_PATH } from '@/components/brand/Can';
+import { CanPair } from '@/components/brand/CanBuddy';
+import { AmbientBackground } from '@/components/shell/AmbientBackground';
 import { ThumbZone } from '@/components/shell/Screen';
 import { ButtonLink } from '@/components/ui/Button';
 import { cx } from '@/components/ui/cx';
@@ -12,49 +13,12 @@ import { settingsLine, shortTime } from '@/games/path/match/format';
 import { clearMatchStorage } from '@/games/path/match/matchStore';
 import { finalHeadline, matchTotals, roundOutcome, winnerSide } from '@/games/path/match/scoring';
 import type { MatchSnapshot } from '@/games/path/match/types';
-import { dur, ease } from '@/styles/motion';
 import { CountUp } from './bits';
 import { MatchHeader } from './MatchHeader';
 
-/** Two tin cans slide toward each other and the string pulls taut (§3.3 #12, 800ms). Tie → ♡ for both. */
-function CanPair({ tie }: { tie: boolean }) {
-  const reduce = useReducedMotion();
-  const d = 0.8;
-  return (
-    <svg viewBox="0 0 240 90" className="w-56" aria-hidden>
-      <m.path
-        fill="none"
-        stroke="var(--ink)"
-        strokeWidth={1.5}
-        strokeLinecap="round"
-        initial={reduce ? false : { d: 'M44 52 Q120 88 196 52' }}
-        animate={{ d: 'M64 52 Q120 56 176 52' }}
-        transition={{ duration: d, ease: ease.standard }}
-      />
-      <m.g initial={reduce ? false : { x: -20 }} animate={{ x: 0 }} transition={{ duration: d, ease: ease.enter }}>
-        <Can cx={50} top={34} w={28} h={32} tone="var(--you)" />
-        {tie && <path d={KNOT_PATH} transform="translate(50 22) scale(0.9)" fill="var(--you)" />}
-      </m.g>
-      <m.g initial={reduce ? false : { x: 20 }} animate={{ x: 0 }} transition={{ duration: d, ease: ease.enter }}>
-        <Can cx={190} top={34} w={28} h={32} tone="var(--them)" />
-        {tie && <path d={KNOT_PATH} transform="translate(190 22) scale(0.9)" fill="var(--them)" />}
-      </m.g>
-      {!tie && (
-        <m.path
-          d={KNOT_PATH}
-          transform="translate(120 55) scale(0.8)"
-          fill="var(--ink)"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: d, duration: dur.base }}
-        />
-      )}
-    </svg>
-  );
-}
-
 /** Final summary (PLAN §2.7): winner / "perfectly matched", totals, rounds, times, rematch. */
 export function FinalView({ snap }: { snap: MatchSnapshot }) {
+  const reduce = useReducedMotion();
   const m0 = snap.match;
   const name = snap.partner.displayName;
   const totals = matchTotals(snap.rounds, snap.me.id);
@@ -75,12 +39,26 @@ export function FinalView({ snap }: { snap: MatchSnapshot }) {
   const rematch = `/games/path/new?grid=${m0.gridSize}&d=${m0.difficulty}&rounds=${m0.totalRounds}`;
 
   return (
-    <div className="flex min-h-screen-d flex-col">
+    <div className="relative flex min-h-screen-d flex-col overflow-hidden">
+      <AmbientBackground variant="thread" />
       <MatchHeader snap={snap} title={settingsLine(m0)} scores={false} />
-      <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-5 pb-4">
+      <div className="relative flex flex-1 flex-col gap-5 overflow-y-auto px-5 pb-4">
         <div className="flex flex-col items-center gap-2 pt-2 text-center">
-          <CanPair tie={outcome === 'tie'} />
-          <h1 className="font-display font-soft text-[30px] leading-tight text-ink">{finalHeadline(outcome, name)}</h1>
+          <m.div
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.7, ease: [0.32, 0.72, 0, 1] }}
+          >
+            <CanPair
+              width={260}
+              tension={1}
+              knot
+              moodYou={outcome === 'me' ? 'cheer' : 'love'}
+              moodThem={outcome === 'partner' ? 'cheer' : 'love'}
+              label={outcome === 'tie' ? 'both cans, perfectly matched' : outcome === 'me' ? 'your can cheering' : name + ' can cheering'}
+            />
+          </m.div>
+          <h1 className="font-display font-soft text-[30px] leading-tight text-ink">{outcome === 'tie' ? 'tied. perfectly matched.' : finalHeadline(outcome, name)}</h1>
           <p className="text-[15px]">
             <span className="text-you-ink">
               you <CountUp value={m0.score.me} className="font-medium" />
@@ -147,7 +125,7 @@ export function FinalView({ snap }: { snap: MatchSnapshot }) {
         </div>
       </div>
 
-      <ThumbZone>
+      <ThumbZone className="relative">
         <ButtonLink href={rematch} size="lg" block>
           rematch 💌
         </ButtonLink>

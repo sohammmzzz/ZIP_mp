@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { Can } from '@/components/brand/Can';
+import { CanBuddy } from '@/components/brand/CanBuddy';
+import { Reveal } from '@/components/shell/Reveal';
 import { RetryButton } from './RetryButton';
 
 export const metadata: Metadata = { title: 'offline' };
@@ -7,22 +8,29 @@ export const metadata: Metadata = { title: 'offline' };
 /** Precached by the service worker; shown when a navigation fails offline. Must stay static. */
 export default function OfflinePage() {
   return (
-    <div className="flex min-h-screen-d flex-col items-center justify-center px-8 text-center pt-safe">
-      <svg viewBox="0 0 240 120" className="w-[min(78vw,300px)]" fill="none" aria-hidden>
-        <Can cx={48} top={38} w={40} h={48} tone="var(--you)" stroke={2.4} />
-        <Can cx={192} top={38} w={40} h={48} tone="var(--them)" stroke={2.4} />
-        {/* a slack string, resting on the floor */}
-        <path d="M69 64 C90 112 104 104 112 100" stroke="var(--ink)" strokeWidth={2.2} strokeLinecap="round" />
-        <path d="M171 64 C150 112 136 104 128 100" stroke="var(--ink)" strokeWidth={2.2} strokeLinecap="round" />
-        <path d="M112 100 l5 -3 M128 100 l-5 -3" stroke="var(--faint)" strokeWidth={2} strokeLinecap="round" />
-      </svg>
-      <h1 className="mt-6 text-[30px] leading-tight text-ink">the string went slack</h1>
-      <p className="mt-2 max-w-[30ch] text-[16px] text-muted">
-        you’re offline. races need a connection, but solo levels saved on this phone still work.
-      </p>
-      <div className="mt-8 w-full max-w-[320px]">
+    <div className="paper flex min-h-screen-d flex-col items-center justify-center px-8 text-center pt-safe">
+      <Reveal index={0} kind="pop" className="entry-cut">
+        <CanBuddy who="you" size={112} mood="sad" facing="right" label="your can, string cut" />
+        {/* the cut string, dangling from the can and swaying a little */}
+        <svg viewBox="0 0 120 130" className="entry-cut-string" fill="none" aria-hidden>
+          <g className="entry-cut-sway">
+            <path d="M0 22 C28 30 40 60 38 96" stroke="var(--latte)" strokeWidth={2.4} strokeLinecap="round" />
+            <path d="M38 96 l-5 8 M38 96 l1 9 M38 96 l5 7" stroke="var(--latte)" strokeWidth={1.4} strokeLinecap="round" />
+          </g>
+          {/* the other end, far off and faint */}
+          <path d="M120 40 C104 44 98 58 96 74" stroke="var(--faint)" strokeWidth={2} strokeLinecap="round" strokeDasharray="2 6" />
+        </svg>
+      </Reveal>
+      <Reveal index={1}>
+        <h1 className="mt-6 font-display font-soft text-[30px] leading-tight text-ink">the line’s a bit quiet</h1>
+        <p className="mx-auto mt-2 max-w-[30ch] text-[16px] leading-snug text-muted">
+          you’re offline, so the string can’t carry anything right now. races need a connection, but solo levels saved on this
+          phone still work.
+        </p>
+      </Reveal>
+      <Reveal index={2} className="mt-8 w-full max-w-[320px]">
         <RetryButton />
-      </div>
+      </Reveal>
     </div>
   );
 }

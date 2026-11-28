@@ -18,8 +18,8 @@ let GRID = '';
 for (let i = 1; i < SIZE; i++) GRID += `M${i * 25} 0V100M0 ${i * 25}H100`;
 
 /**
- * The Zip card thumbnail: a 4×4 board whose thread draws itself once on arrival, and again when
- * the card is hovered (desktop) or `replay` changes (§3.3 #16, #17).
+ * The Zip card thumbnail: a 4×4 board whose thread draws itself once on arrival (ending in a tiny
+ * knot), and again when the card is hovered (desktop) or tapped (`replay` changes).
  */
 export function ZipThumb({ width = 112, replay = 0, className }: { width?: number; replay?: number; className?: string }) {
   const calm = useCalmMotion();
@@ -49,6 +49,20 @@ export function ZipThumb({ width = 112, replay = 0, className }: { width?: numbe
         initial={calm ? false : { pathLength: 0 }}
         animate={{ pathLength: 1 }}
         transition={{ duration: 1.1, ease: [0.2, 0, 0, 1], delay: 0.15 }}
+      />
+      {/* the knot tied at the end of the thread */}
+      <m.circle
+        key={`k-${key}`}
+        cx={c(PATH[PATH.length - 1]).x + 7}
+        cy={c(PATH[PATH.length - 1]).y + 7}
+        r={3.6}
+        fill="var(--butter)"
+        stroke="var(--latte)"
+        strokeWidth={1.4}
+        initial={calm ? false : { scale: 0, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
+        transition={{ type: 'spring', stiffness: 380, damping: 16, delay: calm ? 0 : 1.2 }}
       />
       {CHECKPOINTS.map(([cell, n]) => (
         <g key={n} transform={`translate(${c(cell).x} ${c(cell).y})`}>

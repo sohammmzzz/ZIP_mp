@@ -4,7 +4,8 @@ import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { LogoMark } from '@/components/brand/Logo';
+import { CanBuddy } from '@/components/brand/CanBuddy';
+import { useCalm } from '@/components/providers/useCalm';
 import {
   installMode,
   isInstallEligible,
@@ -14,7 +15,7 @@ import {
   snoozeInstall,
   type InstallMode,
 } from '@/lib/pwa';
-import { spring } from '@/styles/motion';
+import { dur, ease, spring } from '@/styles/motion';
 import { IosInstallSheet } from './IosInstallSheet';
 
 export interface InstallCardProps {
@@ -32,6 +33,7 @@ export function InstallCard({ force = false, className }: InstallCardProps) {
   const [mode, setMode] = useState<InstallMode>(null);
   const [hidden, setHidden] = useState(true);
   const [sheet, setSheet] = useState(false);
+  const calm = useCalm();
 
   useEffect(() => {
     const sync = () => {
@@ -62,23 +64,27 @@ export function InstallCard({ force = false, className }: InstallCardProps) {
       <AnimatePresence>
         {visible && (
           <m.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 4 }}
-            transition={spring.soft}
+            initial={calm ? { opacity: 0 } : { opacity: 0, y: 14, rotate: -1.5 }}
+            animate={calm ? { opacity: 1 } : { opacity: 1, y: 0, rotate: 0 }}
+            exit={calm ? { opacity: 0 } : { opacity: 0, y: 6, transition: { duration: dur.base, ease: ease.exit } }}
+            transition={calm ? { duration: dur.base } : { ...spring.soft, rotate: spring.string }}
+            style={{ transformOrigin: '50% 0%' }}
             className={className}
           >
-            <Card className="flex items-center gap-3">
-              <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-bg ring-1 ring-line">
-                <LogoMark width={46} face={false} />
+            <Card tone="you" className="flex items-center gap-3.5 overflow-hidden">
+              <div className="flex h-[68px] w-14 shrink-0 items-end justify-center">
+                <CanBuddy who="you" size={62} mood="happy" label="your can" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] leading-snug text-ink">
-                  {mode === 'in-app' ? 'open tincan in Safari or Chrome to install it' : 'keep tincan on your home screen. it opens like an app.'}
+                <p className="font-display font-soft text-[17px] leading-snug text-ink">
+                  {mode === 'in-app' ? 'this browser can’t keep a can.' : 'keep your can on the home screen.'}
                 </p>
-                <div className="mt-2 flex gap-2">
+                <p className="mt-0.5 text-[14px] leading-snug text-muted">
+                  {mode === 'in-app' ? 'open tincan in Safari or Chrome to install it.' : 'it opens like an app, string and all.'}
+                </p>
+                <div className="mt-2.5 flex gap-2">
                   {mode !== 'in-app' && (
-                    <Button size="sm" onClick={install}>
+                    <Button size="sm" icon="download" onClick={install}>
                       install
                     </Button>
                   )}

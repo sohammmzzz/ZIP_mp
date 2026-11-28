@@ -45,11 +45,15 @@ export const prettyZone = (tz: string) => tz.replace(/_/g, ' ').replace(/\//g, '
 
 /** Native select (best on phones) of IANA zones, with the local time in the chosen one. */
 export function TimezoneSelect({ value, onChange, id }: { value: string; onChange: (tz: string) => void; id?: string }) {
+  const now = useNow(30_000);
+  // The zone list comes from the runtime's Intl data, which differs between the server and the
+  // browser: render only the chosen zone until mounted (now > 0) so hydration text matches.
+  const mounted = now > 0;
   const zones = useMemo(() => {
+    if (!mounted) return [value];
     const z = allTimezones();
     return z.includes(value) ? z : [value, ...z];
-  }, [value]);
-  const now = useNow(30_000);
+  }, [value, mounted]);
   return (
     <div className="flex flex-col gap-1.5">
       <div className="relative flex h-[52px] items-center rounded-2xl border border-line bg-surface px-4 focus-within:border-you/70">

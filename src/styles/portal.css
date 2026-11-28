@@ -1,0 +1,172 @@
+/* portal sprint styles (DESIGN.md). Plain CSS; tokens from globals.css. */
+
+/* ── the waiting string: a slow dangle (≤3°, 7s) ── */
+.portal-dangle {
+  transform-box: view-box;
+  animation: portal-dangle 7s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes portal-dangle {
+  0%,
+  100% {
+    transform: rotate(-2.5deg);
+  }
+  50% {
+    transform: rotate(2.5deg);
+  }
+}
+
+/* ── "coming soon" shimmer: one soft sweep every 11s ── */
+.portal-shimmer {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.portal-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: -20% auto -20% 0;
+  width: 55%;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 0%, color-mix(in oklab, var(--butter) 38%, transparent) 50%, transparent 100%);
+  opacity: 0.55;
+  transform: translateX(-120%) skewX(-12deg);
+  animation: portal-shimmer 11s cubic-bezier(0.32, 0.72, 0, 1) 1.6s infinite;
+  z-index: -1;
+}
+@keyframes portal-shimmer {
+  0% {
+    transform: translateX(-120%) skewX(-12deg);
+  }
+  14%,
+  100% {
+    transform: translateX(260%) skewX(-12deg);
+  }
+}
+
+/* ── press feedback for big tappable cards ── */
+.portal-press {
+  transition: transform 140ms cubic-bezier(0.2, 0, 0, 1);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.portal-press:active {
+  transform: scale(0.97);
+}
+
+/* ── onboarding sky: four stacked skies, crossfaded by [data-phase] ── */
+.portal-sky {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--radius-card);
+  border: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
+}
+.portal-sky__layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 700ms cubic-bezier(0.32, 0.72, 0, 1);
+  z-index: -1;
+}
+.portal-sky__layer[data-sky="night"] {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--ink) 78%, var(--you)) 0%, color-mix(in oklab, var(--ink) 62%, var(--them)) 100%);
+}
+.portal-sky__layer[data-sky="dawn"] {
+  background: linear-gradient(180deg, var(--you-soft) 0%, var(--butter) 100%);
+}
+.portal-sky__layer[data-sky="day"] {
+  background: linear-gradient(180deg, var(--them-soft) 0%, var(--surface) 100%);
+}
+.portal-sky__layer[data-sky="dusk"] {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--latte) 55%, var(--you)) 0%, var(--you-soft) 100%);
+}
+.portal-sky[data-phase="night"] .portal-sky__layer[data-sky="night"],
+.portal-sky[data-phase="dawn"] .portal-sky__layer[data-sky="dawn"],
+.portal-sky[data-phase="day"] .portal-sky__layer[data-sky="day"],
+.portal-sky[data-phase="dusk"] .portal-sky__layer[data-sky="dusk"] {
+  opacity: 1;
+}
+.portal-sky__stars {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 700ms ease;
+  z-index: -1;
+}
+.portal-sky[data-phase="night"] .portal-sky__stars {
+  opacity: 1;
+}
+.portal-sky__ground {
+  position: absolute;
+  inset: auto -10% -42px;
+  height: 70px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--bg) 88%, var(--latte));
+  z-index: -1;
+}
+.portal-sky[data-phase="night"] .portal-sky__clock {
+  color: var(--bg);
+}
+:root[data-theme="dark"] .portal-sky[data-phase="night"] .portal-sky__clock {
+  color: var(--ink);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .portal-sky[data-phase="night"] .portal-sky__clock {
+    color: var(--ink);
+  }
+}
+.portal-sky__orb {
+  transition: transform 700ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* ── postcards (us) ── */
+.portal-postcard {
+  position: relative;
+  background:
+    repeating-linear-gradient(135deg, var(--you) 0 6px, transparent 6px 12px, var(--them) 12px 18px, transparent 18px 24px) top / 100% 4px no-repeat,
+    var(--surface);
+  border: 1px solid color-mix(in oklab, var(--line) 80%, transparent);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.portal-stamp {
+  border: 1.5px dashed color-mix(in oklab, var(--latte) 60%, transparent);
+  border-radius: 6px;
+}
+
+/* ── playful switch: the knob is a little can face ── */
+.portal-switch-face {
+  transition: opacity 160ms ease;
+}
+
+/* ── calm: pause when hidden, stop under reduced motion ── */
+:root[data-hidden] .portal-dangle,
+:root[data-hidden] .portal-shimmer::after {
+  animation-play-state: paused;
+}
+:root[data-motion="reduce"] .portal-dangle,
+:root[data-motion="reduced"] .portal-dangle {
+  animation: none;
+}
+:root[data-motion="reduce"] .portal-shimmer::after,
+:root[data-motion="reduced"] .portal-shimmer::after {
+  animation: none;
+  opacity: 0;
+}
+:root[data-motion="reduce"] .portal-press:active,
+:root[data-motion="reduced"] .portal-press:active {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-dangle,
+  .portal-shimmer::after {
+    animation: none;
+  }
+  .portal-shimmer::after {
+    opacity: 0;
+  }
+  .portal-sky__layer,
+  .portal-sky__orb {
+    transition-duration: 1ms;
+  }
+}

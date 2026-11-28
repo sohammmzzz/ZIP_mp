@@ -22,7 +22,7 @@ export function EmojiPicker({ value, onChange, label = 'pick an emoji' }: { valu
             aria-checked={on}
             aria-label={e}
             whileTap={{ scale: 0.9 }}
-            animate={{ scale: on ? 1.06 : 1 }}
+            animate={{ scale: on ? 1.08 : 1, rotate: on ? -6 : 0 }}
             transition={spring.snappy}
             onClick={() => {
               haptic('press');
@@ -30,7 +30,7 @@ export function EmojiPicker({ value, onChange, label = 'pick an emoji' }: { valu
             }}
             className={cx(
               'flex aspect-square min-h-12 items-center justify-center rounded-2xl text-[26px] tap transition-colors duration-150',
-              on ? 'bg-you/12 ring-2 ring-you/50' : 'bg-surface-2',
+              on ? 'bg-you-soft ring-2 ring-you/60' : 'bg-surface-2 active:bg-line/60',
             )}
           >
             <span aria-hidden>{e}</span>

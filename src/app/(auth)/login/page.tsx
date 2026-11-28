@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'log in' };
 
 export default function LoginPage() {
   return (
-    <AuthShell title="welcome back" subtitle="your string is right where you left it.">
+    <AuthShell eyebrow="hello again" title="welcome back" subtitle="your string is right where you left it.">
       <Suspense fallback={null}>
         <LoginForm />
       </Suspense>

@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, m } from 'motion/react';
-import { useEffect, useMemo, useState } from 'react';
-import { Avatar } from '@/components/ui/Avatar';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { cx } from '@/components/ui/cx';
 import { AppBar } from '@/components/shell/AppBar';
+import { AmbientBackground } from '@/components/shell/AmbientBackground';
+import { Reveal } from '@/components/shell/Reveal';
 import { local } from '@/lib/storage';
 import { haptic } from '@/lib/haptics';
 import { t } from '@/styles/motion';
@@ -19,6 +20,9 @@ import { StringsConnected } from '../StringsConnected';
 import { TimezoneSelect, detectTimezone, prettyZone } from '../TimezoneSelect';
 import { portalApi, type PersonLite } from '../lib/api';
 import { useCalmMotion } from '../MotionPrefs';
+import { DanglingCan, WearingCan } from '../bits/cans';
+import { useNow } from '../useNow';
+import { SkyScene } from './SkyScene';
 
 type Step = 'joined' | 'you' | 'where' | 'invite' | 'connected';
 
@@ -55,6 +59,19 @@ export function OnboardingFlow({ me, partner: initialPartner, invite, joined, wi
   const [detected, setDetected] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cheer, setCheer] = useState(false);
+  const cheerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const now = useNow(60_000);
+
+  const pickEmoji = (e: string) => {
+    setEmoji(e);
+    setCheer(true);
+    if (cheerTimer.current) clearTimeout(cheerTimer.current);
+    cheerTimer.current = setTimeout(() => setCheer(false), 900);
+  };
+  useEffect(() => () => {
+    if (cheerTimer.current) clearTimeout(cheerTimer.current);
+  }, []);
 
   useEffect(() => {
     local.set(ONBOARDING_SEEN_KEY, Date.now());
@@ -97,10 +114,15 @@ export function OnboardingFlow({ me, partner: initialPartner, invite, joined, wi
 
   const slide = calm
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
-    : { initial: { opacity: 0, x: 24 * dir }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -24 * dir } };
+    : {
+        initial: { opacity: 0, x: 28 * dir, filter: 'blur(4px)' },
+        animate: { opacity: 1, x: 0, filter: 'blur(0px)' },
+        exit: { opacity: 0, x: -28 * dir, filter: 'blur(3px)' },
+      };
 
   return (
-    <div className="flex min-h-screen-d flex-col">
+    <div className="relative isolate flex min-h-screen-d flex-col">
+      <AmbientBackground variant="paper" intensity={0.7} />
       <AppBar
         back={step !== steps[0] && step !== 'connected' ? true : undefined}
         onBack={() => go(steps[Math.max(0, idx - 1)])}
@@ -131,7 +153,7 @@ export function OnboardingFlow({ me, partner: initialPartner, invite, joined, wi
 
       <div className="relative flex flex-1 flex-col overflow-x-hidden px-6">
         <AnimatePresence mode="wait" initial={false}>
-          <m.section key={step} {...slide} transition={t.base} className="flex flex-1 flex-col pt-4" style={{ paddingBottom: 'max(24px, env(safe-area-inset-bottom))' }}>
+          <m.section key={step} {...slide} transition={calm ? t.base : { duration: 0.5, ease: [0.32, 0.72, 0, 1] }} className="flex flex-1 flex-col pt-4" style={{ paddingBottom: 'max(24px, env(safe-area-inset-bottom))' }}>
             {step === 'joined' && partner && (
               <>
                 <div className="flex flex-1 flex-col items-center justify-center">
@@ -145,10 +167,12 @@ export function OnboardingFlow({ me, partner: initialPartner, invite, joined, wi
 
             {step === 'you' && (
               <>
-                <h1 className="font-display font-soft text-[30px] leading-[1.1] text-ink">what should your person call you?</h1>
-                <p className="mt-2 text-[15px] text-muted">a name and a little emoji. you can change both later.</p>
-                <div className="mt-6 flex items-center gap-4">
-                  <Avatar emoji={emoji} name={name} size="xl" who="you" />
+                <Reveal index={0}>
+                  <h1 className="font-display font-soft text-[30px] leading-[1.1] text-ink">what should your person call you?</h1>
+                  <p className="mt-2 text-[15px] text-muted">pick an emoji and your can wears it. you can change both later.</p>
+                </Reveal>
+                <div className="mt-5 flex items-center gap-4">
+                  <WearingCan emoji={emoji} size={96} mood={cheer ? 'cheer' : name.trim() ? 'happy' : 'thinking'} label={name.trim() || 'your can'} />
                   <Input
                     label="your name"
                     value={name}
@@ -160,9 +184,9 @@ export function OnboardingFlow({ me, partner: initialPartner, invite, joined, wi
                     error={name ? (nameErr ?? undefined) : undefined}
                   />
                 </div>
-                <div className="mt-6">
-                  <EmojiPicker value={emoji} onChange={setEmoji} />
-                </div>
+                <Reveal index={1} kind="unfurl" className="mt-5">
+                  <EmojiPicker value={emoji} onChange={pickEmoji} />
+                </Reveal>
                 <div className="mt-auto flex flex-col gap-3 pt-8">
                   {error && (
                     <p role="alert" className="text-center text-[14px] text-you-ink">
@@ -178,11 +202,16 @@ export function OnboardingFlow({ me, partner: initialPartner, invite, joined, wi
 
             {step === 'where' && (
               <>
-                <h1 className="font-display font-soft text-[30px] leading-[1.1] text-ink">where are you right now?</h1>
-                <p className="mt-2 text-[15px] text-muted">so your person knows if it&apos;s breakfast or bedtime for you.</p>
-                <div className="mt-6 flex flex-col gap-3">
+                <Reveal index={0}>
+                  <h1 className="font-display font-soft text-[30px] leading-[1.1] text-ink">where are you right now?</h1>
+                  <p className="mt-2 text-[15px] text-muted">so your person knows if it&apos;s breakfast or bedtime for you.</p>
+                </Reveal>
+                <Reveal index={1} kind="pop" className="mt-5">
+                  <SkyScene tz={tz} emoji={emoji} now={now} />
+                </Reveal>
+                <div className="mt-4 flex flex-col gap-3">
                   {detected && detected !== tz && (
-                    <button type="button" onClick={() => setTz(detected)} className="self-start rounded-full bg-surface-2 px-4 py-2 text-[14px] text-ink tap">
+                    <button type="button" onClick={() => setTz(detected)} className="flex min-h-11 items-center self-start rounded-full bg-surface-2 px-4 text-[14px] text-ink portal-press">
                       use {prettyZone(detected)} (detected)
                     </button>
                   )}
@@ -204,10 +233,17 @@ export function OnboardingFlow({ me, partner: initialPartner, invite, joined, wi
 
             {step === 'invite' && (
               <>
-                <h1 className="font-display font-soft text-[30px] leading-[1.1] text-ink">invite your person</h1>
-                <p className="mt-2 text-[15px] text-muted">tincan is for exactly two. send them your code or link.</p>
+                <Reveal index={0}>
+                  <div className="flex items-end justify-between gap-2">
+                    <div className="min-w-0">
+                      <h1 className="font-display font-soft text-[30px] leading-[1.1] text-ink">invite your person</h1>
+                      <p className="mt-2 text-[15px] text-muted">your can&apos;s holding out the string. send them your code or link.</p>
+                    </div>
+                    <DanglingCan emoji={emoji} size={64} className="-mr-2 shrink-0" />
+                  </div>
+                </Reveal>
                 <InvitePanel
-                  className="mt-6"
+                  className="mt-5"
                   userId={me.id}
                   myName={name.trim() || me.displayName}
                   initialInvite={invite}

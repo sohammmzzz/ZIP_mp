@@ -2,7 +2,10 @@
 
 /**
  * The Zip board (SVG). Layers, bottom → top:
- *   surface · visited-cell tints · grid hairlines · walls · thread (path) · checkpoints · head needle · effects
+ *   cream tray · oat cells · visited-cell tints · walls · thread (the string) · checkpoints · head bead · effects
+ *
+ * The path is the string between the two cans: a soft cord in the player's colour with a twisted
+ * fibre texture and a glint. On completion it tightens (a pulse runs along it) and a heart knot ties.
  *
  * Performance (PLAN §3.6): static layers are memoised and never re-render while drawing; the thread's
  * `d`, its gradient and the needle are written imperatively in a rAF loop (segment grow 90ms,
@@ -13,7 +16,7 @@ import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, 
 import type { Puzzle } from '@/games/path/engine';
 import { KNOT_PATH } from '@/components/brand/Can';
 import { cx } from '@/components/ui/cx';
-import { pathTiming, spring } from '@/styles/motion';
+import { pathTiming } from '@/styles/motion';
 import type { BlockReason, BoardController } from '../hooks/useBoardState';
 import { usePathInput, type BoardGeometry } from '../hooks/usePathInput';
 
@@ -51,17 +54,26 @@ const center = (size: number, idx: number) => ({
 
 /* ───────────────────────────── static layers ───────────────────────────── */
 
-const GridLayer = memo(function GridLayer({ size }: { size: number }) {
-  const S = size * CELL;
+/** Oat cells sitting in the cream tray (one static path; never re-renders while drawing). */
+const CellLayer = memo(function CellLayer({ size }: { size: number }) {
+  const r = 18;
+  const inset = 4;
+  const w = CELL - inset * 2;
   let d = '';
-  for (let i = 1; i < size; i++) d += `M${i * CELL} 0V${S}M0 ${i * CELL}H${S}`;
-  return <path d={d} stroke="var(--line)" strokeWidth={1.25} vectorEffect="non-scaling-stroke" fill="none" />;
+  for (let i = 0; i < size * size; i++) {
+    const x = (i % size) * CELL + inset;
+    const y = Math.floor(i / size) * CELL + inset;
+    d +=
+      `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + w - r}Q${x + w} ${y + w} ${x + w - r} ${y + w}` +
+      `H${x + r}Q${x} ${y + w} ${x} ${y + w - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
+  }
+  return <path d={d} fill="var(--bg)" stroke="var(--line)" strokeWidth={1} vectorEffect="non-scaling-stroke" />;
 });
 
 const WallLayer = memo(function WallLayer({ puzzle }: { puzzle: Puzzle }) {
   const size = puzzle.size;
   return (
-    <g stroke="var(--wall)" strokeWidth={9} strokeLinecap="round">
+    <g strokeLinecap="round">
       {puzzle.walls.map(([a, b]) => {
         const ar = Math.floor(a / size);
         const ac = a % size;
@@ -77,7 +89,13 @@ const WallLayer = memo(function WallLayer({ puzzle }: { puzzle: Puzzle }) {
           x1 = ac * CELL + 6;
           x2 = (ac + 1) * CELL - 6;
         }
-        return <line key={`${a}-${b}`} data-wall={`${a}-${b}`} x1={x1} y1={y1} x2={x2} y2={y2} />;
+        return (
+          <g key={`${a}-${b}`}>
+            {/* a soft shadow so the wall reads as a little raised fence */}
+            <line x1={x1} y1={y1 + 3} x2={x2} y2={y2 + 3} stroke="var(--wall)" strokeOpacity={0.12} strokeWidth={15} />
+            <line data-wall={`${a}-${b}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--wall)" strokeOpacity={0.86} strokeWidth={9} />
+          </g>
+        );
       })}
     </g>
   );
@@ -101,7 +119,10 @@ const Checkpoint = memo(function Checkpoint({
   n,
   reached,
   isNext,
+  pulse,
   color,
+  soft,
+  ink,
   haloKey,
 }: {
   x: number;
@@ -109,12 +130,17 @@ const Checkpoint = memo(function Checkpoint({
   n: number;
   reached: boolean;
   isNext: boolean;
+  /** Slow wayfinding ring on the next target (only while the board takes input). */
+  pulse: boolean;
   color: string;
+  soft: string;
+  ink: string;
   haloKey: number;
 }) {
   const reduce = useReducedMotion();
   return (
-    <g transform={`translate(${x} ${y})`}>
+    <g transform={`translate(${x} ${y})`} className={cx('zip-cp', reached && 'is-reached')}>
+      {isNext && pulse && !reduce && <circle className="zip-next-ring" r={30} fill="none" stroke={color} strokeWidth={5} />}
       {isNext && haloKey > 0 && (
         <m.circle
           key={haloKey}
@@ -127,21 +153,34 @@ const Checkpoint = memo(function Checkpoint({
       )}
       <m.g
         initial={false}
-        animate={reached && !reduce ? { scale: [1, 1.18, 1] } : { scale: 1 }}
+        animate={reached && !reduce ? { scale: [1, 1.16, 1] } : { scale: 1 }}
         transition={{ duration: 0.26, ease: 'easeOut' }}
       >
-        <circle r={29} fill={reached ? color : 'var(--ink)'} style={{ transition: 'fill 140ms var(--ease-standard)' }} />
-        <text
-          textAnchor="middle"
-          dominantBaseline="central"
-          y={1}
-          fontSize={n >= 10 ? 30 : 34}
-          fontWeight={600}
-          fill="var(--bg)"
-          style={{ fontFamily: 'var(--font-display)', fontVariationSettings: '"SOFT" 100, "opsz" 36' }}
-        >
-          {n}
-        </text>
+        {/* the button's lip: it presses in once reached */}
+        <circle r={27} cy={4} fill="var(--wall)" opacity={reached ? 0.08 : 0.22} />
+        <g className="zip-cp-body">
+          <circle
+            r={27}
+            fill={reached ? soft : 'var(--ink)'}
+            stroke={reached ? color : 'none'}
+            strokeWidth={5}
+            style={{ transition: 'fill 140ms var(--ease-standard)' }}
+          />
+          {!reached && (
+            <path d="M-17 -12 A21 21 0 0 1 10 -20" stroke="var(--bg)" strokeOpacity={0.22} strokeWidth={4} strokeLinecap="round" fill="none" />
+          )}
+          <text
+            textAnchor="middle"
+            dominantBaseline="central"
+            y={1}
+            fontSize={n >= 10 ? 28 : 32}
+            fontWeight={600}
+            fill={reached ? ink : 'var(--bg)'}
+            style={{ fontFamily: 'var(--font-display)', fontVariationSettings: '"SOFT" 100, "opsz" 36' }}
+          >
+            {n}
+          </text>
+        </g>
       </m.g>
     </g>
   );
@@ -151,11 +190,17 @@ function CheckpointLayer({
   puzzle,
   reached,
   color,
+  soft,
+  ink,
+  pulse,
   haloKey,
 }: {
   puzzle: Puzzle;
   reached: number;
   color: string;
+  soft: string;
+  ink: string;
+  pulse: boolean;
   haloKey: number;
 }) {
   return (
@@ -163,7 +208,19 @@ function CheckpointLayer({
       {puzzle.checkpoints.map((c, k) => {
         const p = center(puzzle.size, c);
         return (
-          <Checkpoint key={c} x={p.x} y={p.y} n={k + 1} reached={k < reached} isNext={k === reached} color={color} haloKey={haloKey} />
+          <Checkpoint
+            key={c}
+            x={p.x}
+            y={p.y}
+            n={k + 1}
+            reached={k < reached}
+            isNext={k === reached}
+            pulse={pulse}
+            color={color}
+            soft={soft}
+            ink={ink}
+            haloKey={haloKey}
+          />
         );
       })}
     </g>
@@ -199,6 +256,8 @@ export function Board({
   const size = puzzle.size;
   const S = size * CELL;
   const color = who === 'you' ? 'var(--you)' : 'var(--them)';
+  const soft = who === 'you' ? 'var(--you-soft)' : 'var(--them-soft)';
+  const ink = who === 'you' ? 'var(--you-ink)' : 'var(--them-ink)';
   const path = useMemo<readonly number[]>(() => controller?.path ?? pathProp ?? EMPTY, [controller?.path, pathProp]);
   const reached = useMemo(() => {
     if (controller) return controller.reached;
@@ -209,42 +268,44 @@ export function Board({
   const reduce = useReducedMotion();
   const uid = useId().replace(/:/g, '');
   const gradId = `thread-${uid}`;
+  const fibreId = `fibre-${uid}`;
 
   const svgRef = useRef<SVGSVGElement>(null);
   const haloRef = useRef<SVGPathElement>(null);
   const mainRef = useRef<SVGPathElement>(null);
   const sheenRef = useRef<SVGPathElement>(null);
+  const fibreRef = useRef<SVGPathElement>(null);
+  const zingRef = useRef<SVGPathElement>(null);
   const headRef = useRef<SVGGElement>(null);
   const gradRef = useRef<SVGLinearGradientElement>(null);
   const prevPath = useRef<readonly number[]>([]);
   const raf = useRef<number>(0);
 
   /* thread drawing: animate only the last segment */
-  const draw = useCallback(
-    (pts: Array<{ x: number; y: number }>) => {
-      const d = buildD(pts);
-      haloRef.current?.setAttribute('d', d);
-      mainRef.current?.setAttribute('d', d);
-      sheenRef.current?.setAttribute('d', d);
-      const head = pts[pts.length - 1];
-      const g = gradRef.current;
-      if (head && g) {
-        const first = pts[0];
-        g.setAttribute('x1', String(first.x));
-        g.setAttribute('y1', String(first.y));
-        // keep a non-zero vector so the gradient renders for a single dot
-        g.setAttribute('x2', String(head.x + (head.x === first.x && head.y === first.y ? 1 : 0)));
-        g.setAttribute('y2', String(head.y));
-      }
-      if (headRef.current) {
-        if (head) {
-          headRef.current.setAttribute('transform', `translate(${head.x} ${head.y})`);
-          headRef.current.style.opacity = '1';
-        } else headRef.current.style.opacity = '0';
-      }
-    },
-    [],
-  );
+  const draw = useCallback((pts: Array<{ x: number; y: number }>) => {
+    const d = buildD(pts);
+    haloRef.current?.setAttribute('d', d);
+    mainRef.current?.setAttribute('d', d);
+    sheenRef.current?.setAttribute('d', d);
+    fibreRef.current?.setAttribute('d', d);
+    zingRef.current?.setAttribute('d', d);
+    const head = pts[pts.length - 1];
+    const g = gradRef.current;
+    if (head && g) {
+      const first = pts[0];
+      g.setAttribute('x1', String(first.x));
+      g.setAttribute('y1', String(first.y));
+      // keep a non-zero vector so the gradient renders for a single dot
+      g.setAttribute('x2', String(head.x + (head.x === first.x && head.y === first.y ? 1 : 0)));
+      g.setAttribute('y2', String(head.y));
+    }
+    if (headRef.current) {
+      if (head) {
+        headRef.current.setAttribute('transform', `translate(${head.x} ${head.y})`);
+        headRef.current.style.opacity = '1';
+      } else headRef.current.style.opacity = '0';
+    }
+  }, []);
 
   useLayoutEffect(() => {
     const prev = prevPath.current;
@@ -267,7 +328,7 @@ export function Board({
       const t = Math.min(1, (now - t0) / dur);
       const k = easeOut(t);
       const p = { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
-      draw(grew ? [...base, p] : [...base, p]);
+      draw([...base, p]);
       if (t < 1) raf.current = requestAnimationFrame(tick);
       else draw(pts);
     };
@@ -333,9 +394,9 @@ export function Board({
         ref={svgRef}
         viewBox={`${-PAD} ${-PAD} ${S + PAD * 2} ${S + PAD * 2}`}
         className={cx(
-          'board-surface block aspect-square w-full outline-none transition-[opacity,filter] duration-300',
+          'board-surface zip-board block aspect-square w-full outline-none transition-[opacity,filter] duration-300',
           interactive ? 'cursor-pointer' : 'cursor-default',
-          faded && 'opacity-55 saturate-50',
+          faded && 'is-faded opacity-55 saturate-50',
         )}
         role="application"
         aria-roledescription="path puzzle board"
@@ -350,16 +411,30 @@ export function Board({
       >
         <defs>
           <linearGradient id={gradId} ref={gradRef} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor={color} stopOpacity={0.62} />
+            <stop offset="0" stopColor={color} stopOpacity={0.7} />
             <stop offset="1" stopColor={color} stopOpacity={1} />
           </linearGradient>
+          {/* twisted-cord fibres: diagonal strands in user space read as a twist on both axes */}
+          <pattern id={fibreId} width={14} height={14} patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
+            <rect width={4.5} height={14} fill="var(--surface)" />
+          </pattern>
         </defs>
 
-        <rect x={-PAD / 2} y={-PAD / 2} width={S + PAD} height={S + PAD} rx={26} fill="var(--surface)" stroke="var(--line)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-        <g style={{ opacity: 0.12 }}>
+        <rect
+          x={-PAD / 2}
+          y={-PAD / 2}
+          width={S + PAD}
+          height={S + PAD}
+          rx={28}
+          fill="var(--surface)"
+          stroke="var(--line)"
+          strokeWidth={1.5}
+          vectorEffect="non-scaling-stroke"
+        />
+        <CellLayer size={size} />
+        <g style={{ opacity: completed ? 0.2 : 0.13, transition: 'opacity 600ms var(--ease-standard)' }}>
           <TintLayer size={size} path={path} color={color} />
         </g>
-        <GridLayer size={size} />
         <WallLayer puzzle={puzzle} />
 
         {/* thread */}
@@ -372,20 +447,31 @@ export function Board({
             transition: 'transform 300ms var(--ease-standard)',
           }}
         >
-          <path ref={haloRef} stroke={color} strokeOpacity={0.14} strokeWidth={50} />
-          <path ref={mainRef} className={cx(completed && !reduce && 'thread-tighten')} stroke={`url(#${gradId})`} strokeWidth={30} />
-          <path ref={sheenRef} stroke="var(--surface)" strokeOpacity={0.3} strokeWidth={5} strokeDasharray="1 14" />
+          <path ref={haloRef} stroke={color} strokeOpacity={0.14} strokeWidth={48} />
+          <path ref={mainRef} className={cx('zip-thread-main', completed && !reduce && 'thread-tighten')} stroke={`url(#${gradId})`} strokeWidth={28} />
+          <path ref={fibreRef} stroke={`url(#${fibreId})`} strokeOpacity={0.3} strokeWidth={22} />
+          {/* glint along the upper edge of the cord */}
+          <path ref={sheenRef} stroke="var(--surface)" strokeOpacity={0.42} strokeWidth={4} transform="translate(-3 -6)" />
+          {/* completion: a pulse runs along the string as it pulls taut */}
+          <path
+            ref={zingRef}
+            className={cx('zip-zing', completed && !reduce && 'is-on')}
+            pathLength={1}
+            stroke="var(--surface)"
+            strokeWidth={12}
+            strokeDasharray="0.16 1"
+          />
         </g>
 
-        <CheckpointLayer puzzle={puzzle} reached={reached} color={color} haloKey={haloKey} />
+        <CheckpointLayer puzzle={puzzle} reached={reached} color={color} soft={soft} ink={ink} pulse={interactive} haloKey={haloKey} />
 
-        {/* head needle */}
+        {/* head bead */}
         <g ref={headRef} style={{ opacity: 0, pointerEvents: 'none' }}>
           {!completed && (
             <>
-              <circle r={22} fill={color} opacity={0.18} />
-              <circle r={11} fill={color} />
-              <circle r={4} fill="var(--surface)" opacity={0.85} />
+              <circle r={24} fill={color} opacity={0.16} />
+              <circle r={14} fill={color} stroke="var(--surface)" strokeWidth={4} />
+              <circle r={4} cx={-3} cy={-3} fill="var(--surface)" opacity={0.8} />
             </>
           )}
         </g>
@@ -407,30 +493,53 @@ export function Board({
           />
         )}
 
-        {/* completion flourish: knot at the end + a tiny heart floating up (≤1.2s) */}
+        {/* completion flourish (≤ 1.2s): the string pulls taut, then a heart knot ties at the end */}
         <AnimatePresence>
           {completed && end && (
             <g transform={`translate(${end.x} ${end.y})`} style={{ pointerEvents: 'none' }}>
-              <m.g initial={reduce ? false : { scale: 0.8 }} animate={{ scale: 1 }} transition={spring.pop}>
+              <m.g
+                initial={reduce ? false : { scale: 0.55, rotate: -14 }}
+                animate={reduce ? { scale: 1, rotate: 0 } : { scale: [0.55, 1.14, 1], rotate: 0 }}
+                transition={{ duration: 0.55, ease: [0.32, 0.72, 0, 1], delay: 0.35 }}
+              >
+                {/* the bow's loose ends */}
+                <m.path
+                  d="M-4 10 Q-14 22 -22 24 M4 10 Q14 22 22 24"
+                  fill="none"
+                  stroke={color}
+                  strokeWidth={6}
+                  strokeLinecap="round"
+                  initial={reduce ? false : { pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.3, ease: 'easeOut', delay: 0.6 }}
+                />
                 <m.path
                   d={KNOT_PATH}
-                  transform="translate(0 -2) scale(3.4)"
-                  fill="var(--surface)"
-                  stroke={color}
-                  strokeWidth={0.9}
+                  transform="translate(0 -1) scale(3.6)"
+                  fill={color}
+                  initial={reduce ? false : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.25, ease: 'easeOut', delay: 0.62 }}
+                />
+                <m.path
+                  d={KNOT_PATH}
+                  transform="translate(0 -1) scale(3.6)"
+                  fill="none"
+                  stroke="var(--surface)"
+                  strokeWidth={0.8}
                   strokeLinejoin="round"
                   initial={reduce ? false : { pathLength: 0, opacity: 0 }}
                   animate={{ pathLength: 1, opacity: 1 }}
-                  transition={{ duration: 0.45, ease: 'easeOut', delay: 0.15 }}
+                  transition={{ duration: 0.42, ease: 'easeOut', delay: 0.35 }}
                 />
               </m.g>
               {!reduce && (
                 <m.g
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: [0, 1, 0], y: -40 }}
-                  transition={{ duration: 0.9, ease: 'easeOut', delay: 0.3 }}
+                  initial={{ opacity: 0, y: -14 }}
+                  animate={{ opacity: [0, 1, 0], y: -46 }}
+                  transition={{ duration: 0.7, ease: 'easeOut', delay: 0.5 }}
                 >
-                  <path d={KNOT_PATH} transform="scale(1.6)" fill={color} />
+                  <path d={KNOT_PATH} transform="scale(1.5)" fill={color} />
                 </m.g>
               )}
             </g>

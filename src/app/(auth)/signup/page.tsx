@@ -7,7 +7,11 @@ export const metadata: Metadata = { title: 'sign up' };
 
 export default function SignupPage() {
   return (
-    <AuthShell title="make your can" subtitle="just a username and a password. no email, no fuss.">
+    <AuthShell
+      eyebrow="a fresh can"
+      title="make your can"
+      subtitle="a username and a password. no email, no fuss."
+    >
       <Suspense fallback={null}>
         <SignupForm />
       </Suspense>

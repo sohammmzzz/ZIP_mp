@@ -5,6 +5,12 @@ import { useEffect, useRef, useState } from 'react';
 import { spring } from '@/styles/motion';
 import { haptic } from '@/lib/haptics';
 import { cx } from '@/components/ui/cx';
+import { CanBuddy } from '@/components/brand/CanBuddy';
+
+const CAN = 52;
+/** String sag per beat (viewBox units): slack at 3, nearly straight at 1, taut on go. */
+const SAG = [0, 8, 16, 26];
+const STRING_SPRING = { type: 'spring', stiffness: 240, damping: 18 } as const;
 
 export interface CountdownProps {
   /** When "go" happens, in the `now()` domain (use serverNow for races). */
@@ -20,8 +26,9 @@ export interface CountdownProps {
 }
 
 /**
- * 3 · 2 · 1 · go (§3.3 #8). Each Fraunces numeral grows 0.6→1 (spring.soft) and fades;
- * "go" becomes a line drawing across. Timed to `goAt`, so both players see it in sync.
+ * 3 · 2 · 1 · go (§3.3 #8). Each Fraunces numeral grows 0.6→1 (spring.soft) and fades. Below it the
+ * two cans face each other across the board; the string between them tightens with every beat and
+ * snaps taut (with a little twang) on "go". Timed to `goAt`, so both players see it in sync.
  * Place it over the board (absolute inset-0 container).
  */
 export function Countdown({ goAt, now = Date.now, onGo, onDone, from = 3, className }: CountdownProps) {
@@ -67,6 +74,10 @@ export function Countdown({ goAt, now = Date.now, onGo, onDone, from = 3, classN
     return () => cancelAnimationFrame(raf);
   }, [goAt, from]);
 
+  const isGo = phase === 'go';
+  const sag = typeof phase === 'number' ? SAG[Math.min(phase, 3)] : 0;
+  const stringD = `M0 10 Q100 ${10 + sag} 200 10`;
+
   return (
     <AnimatePresence>
       {phase !== 'done' && (
@@ -76,12 +87,12 @@ export function Countdown({ goAt, now = Date.now, onGo, onDone, from = 3, classN
           exit={{ opacity: 0, transition: { duration: 0.2 } }}
           aria-live="assertive"
         >
-          <div className="absolute inset-0 rounded-[26px] bg-bg/70 backdrop-blur-[2px]" />
+          <div className="absolute inset-0 rounded-[26px] bg-bg/75 backdrop-blur-[2px]" />
           <AnimatePresence mode="wait">
             {typeof phase === 'number' ? (
               <m.span
                 key={phase}
-                className="relative font-display font-soft text-[112px] leading-none text-ink tabular"
+                className="relative -mt-[14%] font-display font-soft text-[112px] leading-none text-ink tabular"
                 initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.6 }}
                 animate={reduce ? { opacity: 1 } : { opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, transition: { duration: 0.18 } }}
@@ -90,30 +101,48 @@ export function Countdown({ goAt, now = Date.now, onGo, onDone, from = 3, classN
                 {phase}
               </m.span>
             ) : (
-              <m.div key="go" className="relative flex w-3/4 flex-col items-center gap-3">
-                <m.span
-                  className="font-display font-soft text-[56px] leading-none text-you-ink"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: 0.12 }}
-                >
-                  go
-                </m.span>
-                <svg viewBox="0 0 200 8" className="w-full overflow-visible" aria-hidden>
-                  <m.path
-                    d="M4 4 C60 1 140 7 196 4"
-                    stroke="var(--you)"
-                    strokeWidth={4}
-                    strokeLinecap="round"
-                    fill="none"
-                    initial={{ pathLength: reduce ? 1 : 0 }}
-                    animate={{ pathLength: 1 }}
-                    transition={{ duration: 0.4, ease: [0.2, 0, 0, 1] }}
-                  />
-                </svg>
-              </m.div>
+              <m.span
+                key="go"
+                className="relative -mt-[14%] font-display font-soft text-[64px] leading-none text-you-ink"
+                initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={reduce ? { duration: 0.12 } : spring.pop}
+              >
+                go
+              </m.span>
             )}
           </AnimatePresence>
+
+          {/* the two cans face each other; the string between them pulls taut on "go" */}
+          <div className="absolute inset-x-[7%] bottom-[8%] flex items-end" aria-hidden>
+            <m.div
+              initial={false}
+              animate={reduce ? undefined : { x: isGo ? -6 : 0, rotate: isGo ? -4 : 0 }}
+              transition={STRING_SPRING}
+            >
+              <CanBuddy who="you" size={CAN} facing="right" mood={isGo ? 'cheer' : 'thinking'} interactive={false} look={false} />
+            </m.div>
+            <svg viewBox="0 0 200 40" preserveAspectRatio="none" className="-mx-1 h-10 flex-1 overflow-visible" style={{ marginBottom: CAN * 0.42 - 10 }}>
+              <m.path
+                initial={false}
+                animate={{ d: stringD }}
+                transition={reduce ? { duration: 0 } : STRING_SPRING}
+                fill="none"
+                stroke={isGo ? 'var(--you)' : 'var(--latte)'}
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+                style={{ transition: 'stroke 200ms var(--ease-standard)' }}
+              />
+            </svg>
+            <m.div
+              initial={false}
+              animate={reduce ? undefined : { x: isGo ? 6 : 0, rotate: isGo ? 4 : 0 }}
+              transition={STRING_SPRING}
+            >
+              <CanBuddy who="them" size={CAN} facing="left" mood={isGo ? 'cheer' : 'thinking'} interactive={false} look={false} />
+            </m.div>
+          </div>
         </m.div>
       )}
     </AnimatePresence>

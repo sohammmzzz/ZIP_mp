@@ -14,3 +14,4 @@ export { useBoardState, puzzleSignature } from '../hooks/useBoardState';
 export type { BoardController, BlockReason, MoveResult, HintStep, UseBoardStateOptions } from '../hooks/useBoardState';
 export { usePathInput } from '../hooks/usePathInput';
 export type { BoardGeometry, UsePathInputOptions, PathInputHandlers } from '../hooks/usePathInput';
+export { Trophy } from './Trophy';

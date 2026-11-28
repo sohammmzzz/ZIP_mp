@@ -1,0 +1,220 @@
+/* game sprint styles (DESIGN.md, agent D). Plain CSS; tokens from globals.css.
+ * Board, controls, clock, Zip home, race UI. Everything here stops under reduced motion
+ * (OS setting, or <html data-motion="reduce|reduced"> from MotionPrefs) and pauses when
+ * <html data-hidden> is set.
+ */
+
+/* ───────────────────────── board ───────────────────────── */
+
+/* The cream tray the oat cells sit in: a soft lift so the board reads as an object. */
+.zip-board {
+  filter: drop-shadow(0 10px 18px rgb(var(--scrim) / 0.1));
+}
+.zip-board.is-faded {
+  filter: none;
+}
+
+/* Next checkpoint: a slow, low-amplitude ring (wayfinding, not decoration). */
+.zip-next-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: zip-next-ring 2600ms cubic-bezier(0.32, 0.72, 0, 1) infinite;
+}
+@keyframes zip-next-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  70%,
+  100% {
+    transform: scale(1.34);
+    opacity: 0;
+  }
+}
+:root[data-hidden] .zip-next-ring {
+  animation-play-state: paused;
+}
+
+/* Checkpoint "button": pressed in when reached. */
+.zip-cp-body {
+  transition: transform 160ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.zip-cp.is-reached .zip-cp-body {
+  transform: translateY(3px);
+}
+
+/* Completion: a bright pulse runs once along the string as it tightens (≤ 0.8s). */
+.zip-zing {
+  opacity: 0;
+}
+.zip-zing.is-on {
+  animation: zip-zing 760ms cubic-bezier(0.32, 0.72, 0, 1) 60ms both;
+}
+@keyframes zip-zing {
+  0% {
+    stroke-dashoffset: 0.16;
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.85;
+  }
+  100% {
+    stroke-dashoffset: -1;
+    opacity: 0;
+  }
+}
+
+/* The tightened string: slightly narrower and straighter-looking after the pull (overrides the
+ * shared .thread-tighten keyframe only inside game boards). */
+.zip-board .thread-tighten.zip-thread-main {
+  animation: zip-thread-tighten 560ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes zip-thread-tighten {
+  0% {
+    stroke-width: 28;
+  }
+  40% {
+    stroke-width: 20;
+  }
+  70% {
+    stroke-width: 30;
+  }
+  100% {
+    stroke-width: 28;
+  }
+}
+
+/* ───────────────────────── controls, clock ───────────────────────── */
+
+/* Tactile keycap: a little lip underneath that disappears when pressed. */
+.zip-key {
+  box-shadow: 0 3px 0 var(--line), var(--shadow);
+  transition: box-shadow 120ms cubic-bezier(0.2, 0, 0, 1), translate 120ms cubic-bezier(0.2, 0, 0, 1);
+  touch-action: manipulation;
+}
+.zip-key:active {
+  translate: 0 2px;
+  box-shadow: 0 1px 0 var(--line), var(--shadow);
+}
+
+/* The race / solo clock: a cream face with an inset rim. */
+.zip-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.22em 0.55em 0.22em 0.45em;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--line), inset 0 -3px 0 var(--surface-2);
+}
+.zip-clock-hand {
+  width: 0.42em;
+  height: 0.42em;
+  border-radius: 999px;
+  background: var(--faint);
+  transition: background-color 200ms ease;
+}
+.zip-clock.is-running .zip-clock-hand {
+  background: var(--butter);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--butter) 45%, transparent);
+}
+.zip-clock.is-you .zip-clock-hand {
+  background: var(--you);
+}
+.zip-clock.is-them .zip-clock-hand {
+  background: var(--them);
+}
+
+/* Tactile segmented track (Zip home + setup). */
+.zip-seg {
+  box-shadow: inset 0 2px 3px rgb(var(--scrim) / 0.08);
+}
+.zip-seg > span[aria-hidden] {
+  box-shadow: 0 2px 0 var(--line), var(--shadow);
+}
+.zip-seg button {
+  touch-action: manipulation;
+}
+
+/* ───────────────────────── race ───────────────────────── */
+
+/* Waiting: your can taps its foot (small rock from the base). */
+.zip-foot-tap {
+  transform-origin: 50% 100%;
+  animation: zip-foot-tap 1800ms cubic-bezier(0.32, 0.72, 0, 1) infinite;
+}
+@keyframes zip-foot-tap {
+  0%,
+  40%,
+  100% {
+    transform: rotate(0deg);
+  }
+  12% {
+    transform: rotate(-2.5deg);
+  }
+  24% {
+    transform: rotate(0.6deg);
+  }
+}
+.zip-tap-mark {
+  animation: zip-tap-mark 1800ms ease-out infinite;
+}
+@keyframes zip-tap-mark {
+  0%,
+  10% {
+    opacity: 0;
+    transform: scaleX(0.4);
+  }
+  16% {
+    opacity: 0.7;
+    transform: scaleX(1);
+  }
+  40%,
+  100% {
+    opacity: 0;
+    transform: scaleX(1.15);
+  }
+}
+:root[data-hidden] .zip-foot-tap,
+:root[data-hidden] .zip-tap-mark {
+  animation-play-state: paused;
+}
+
+/* Best-of beads */
+.zip-bead {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* ───────────────────────── reduced motion ───────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .zip-next-ring,
+  .zip-zing.is-on,
+  .zip-board .thread-tighten.zip-thread-main,
+  .zip-foot-tap,
+  .zip-tap-mark {
+    animation: none;
+  }
+  .zip-next-ring,
+  .zip-tap-mark {
+    opacity: 0;
+  }
+  .zip-key,
+  .zip-cp-body {
+    transition: none;
+  }
+}
+:root[data-motion^="reduce"] .zip-next-ring,
+:root[data-motion^="reduce"] .zip-zing.is-on,
+:root[data-motion^="reduce"] .zip-board .thread-tighten.zip-thread-main,
+:root[data-motion^="reduce"] .zip-foot-tap,
+:root[data-motion^="reduce"] .zip-tap-mark {
+  animation: none;
+}
+:root[data-motion^="reduce"] .zip-next-ring,
+:root[data-motion^="reduce"] .zip-tap-mark {
+  opacity: 0;
+}

@@ -1,6 +1,6 @@
 import { brand } from '@/config/brand';
 import { cx } from '@/components/ui/cx';
-import { Can, KNOT_PATH } from './Can';
+import { Can, KNOT_PATH, canDims, leanPoint } from './Can';
 
 export interface LogoMarkProps {
   /** Rendered width in px (height follows the 120×72 aspect). */
@@ -10,7 +10,21 @@ export interface LogoMarkProps {
   face?: boolean;
 }
 
-/** The tincan mark: two little cans, a curved string and a small heart knot. */
+// Rest pose (DESIGN §1.3): the cans lean in a touch and glance at each other; the string sags.
+const W = 26;
+const H = 32;
+const TOP = 24;
+const LEAN = 3;
+const YOU = canDims(24, TOP, W, H, 'right');
+const THEM = canDims(96, TOP, W, H, 'left');
+const A = leanPoint(YOU, YOU.hole, LEAN);
+const B = leanPoint(THEM, THEM.hole, -LEAN);
+const MID = { x: 60, y: Math.max(A.y, B.y) + 6.5 };
+const CTRL = { x: 2 * MID.x - (A.x + B.x) / 2, y: 2 * MID.y - (A.y + B.y) / 2 };
+const r2 = (v: number) => Math.round(v * 100) / 100;
+const STRING = `M${r2(A.x)} ${r2(A.y)} Q${r2(CTRL.x)} ${r2(CTRL.y)} ${r2(B.x)} ${r2(B.y)}`;
+
+/** The tincan mark: two realistic little cans, a sagging string and a small heart knot. */
 export function LogoMark({ width = 120, className, title = brand.name, face = true }: LogoMarkProps) {
   return (
     <svg
@@ -22,12 +36,14 @@ export function LogoMark({ width = 120, className, title = brand.name, face = tr
       aria-label={title}
       fill="none"
     >
-      <path d="M37 45 C50 55 70 55 83 45" stroke="var(--ink)" strokeWidth={1.8} strokeLinecap="round" />
-      <g transform="translate(60 51.6) scale(0.82)">
+      <ellipse cx={24} cy={57} rx={13.5} ry={2.2} fill="var(--can-lo)" opacity={0.12} />
+      <ellipse cx={96} cy={57} rx={13.5} ry={2.2} fill="var(--can-lo)" opacity={0.12} />
+      <Can cx={24} top={TOP} w={W} h={H} tone="var(--you)" face={face} facing="right" lean={LEAN} />
+      <Can cx={96} top={TOP} w={W} h={H} tone="var(--them)" face={face} facing="left" lean={-LEAN} />
+      <path d={STRING} stroke="var(--latte)" strokeWidth={1.8} strokeLinecap="round" />
+      <g transform={`translate(${MID.x} ${r2(MID.y)}) scale(0.82)`}>
         <path d={KNOT_PATH} stroke="var(--you)" strokeWidth={2.2} strokeLinejoin="round" fill="var(--bg)" />
       </g>
-      <Can cx={24} top={24} w={26} h={32} tone="var(--you)" face={face} />
-      <Can cx={96} top={24} w={26} h={32} tone="var(--them)" face={face} />
     </svg>
   );
 }

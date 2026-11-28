@@ -1,8 +1,10 @@
 'use client';
 
-import { AnimatePresence, m, useReducedMotion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
-import { dur, ease } from '@/styles/motion';
+import { useCalm } from '@/components/providers/useCalm';
+import { haptic } from '@/lib/haptics';
+import { ease } from '@/styles/motion';
 import { cx } from './cx';
 import { Icon } from './Icon';
 
@@ -24,7 +26,7 @@ export interface StepperProps {
  * tappable and becomes a numeric input (keypad on phones).
  */
 export function Stepper({ value, onChange, min = 1, max = 99, step = 1, label, unit, className }: StepperProps) {
-  const reduce = useReducedMotion();
+  const reduce = useCalm();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(value));
   const [dir, setDir] = useState(1);
@@ -38,7 +40,10 @@ export function Stepper({ value, onChange, min = 1, max = 99, step = 1, label, u
   const set = (n: number) => {
     const c = clamp(n);
     setDir(c >= value ? 1 : -1);
-    if (c !== value) onChange(c);
+    if (c !== value) {
+      haptic('tick');
+      onChange(c);
+    } else haptic('blocked');
   };
 
   const commit = () => {
@@ -48,13 +53,13 @@ export function Stepper({ value, onChange, min = 1, max = 99, step = 1, label, u
   };
 
   return (
-    <div className={cx('flex items-center justify-between gap-3 rounded-[22px] bg-surface-2 p-1.5', className)} role="group" aria-label={label}>
+    <div className={cx('flex items-center justify-between gap-3 rounded-[24px] bg-surface-2 p-1.5 shadow-[inset_0_1px_2px_rgb(58_42_46/0.08)]', className)} role="group" aria-label={label}>
       <button
         type="button"
         onClick={() => set(value - step)}
         disabled={value <= min}
         aria-label={`fewer ${label}`}
-        className="flex size-12 items-center justify-center rounded-full bg-surface text-ink shadow-soft tap disabled:opacity-35 active:scale-95 transition-transform"
+        className="press btn-gloss-card flex size-12 items-center justify-center rounded-full bg-surface text-ink ring-1 ring-line/60 tap no-select active:scale-90 disabled:opacity-35"
       >
         <Icon name="minus" size={20} />
       </button>
@@ -70,7 +75,7 @@ export function Stepper({ value, onChange, min = 1, max = 99, step = 1, label, u
             onChange={(e) => setDraft(e.target.value.replace(/\D/g, '').slice(0, 3))}
             onBlur={commit}
             onKeyDown={(e) => e.key === 'Enter' && commit()}
-            className="w-20 bg-transparent text-center font-display font-soft text-[28px] text-ink outline-none tabular"
+            className="w-20 rounded-xl bg-surface text-center font-display font-soft text-[28px] text-ink caret-you outline-none ring-2 ring-you/40 tabular"
           />
         ) : (
           <button
@@ -87,10 +92,10 @@ export function Stepper({ value, onChange, min = 1, max = 99, step = 1, label, u
                 <m.span
                   key={value}
                   className="absolute inset-0 text-center font-display font-soft text-[28px] leading-[30px] text-ink tabular"
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 14 * dir }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reduce ? { opacity: 0 } : { opacity: 0, y: -14 * dir }}
-                  transition={{ duration: dur.quick, ease: ease.standard }}
+                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 16 * dir, scale: 0.9 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={reduce ? { opacity: 0 } : { opacity: 0, y: -16 * dir, scale: 0.9 }}
+                  transition={reduce ? { duration: 0.12 } : { type: 'spring', stiffness: 420, damping: 26, opacity: { duration: 0.12, ease: ease.out } }}
                 >
                   {value}
                 </m.span>
@@ -105,7 +110,7 @@ export function Stepper({ value, onChange, min = 1, max = 99, step = 1, label, u
         onClick={() => set(value + step)}
         disabled={value >= max}
         aria-label={`more ${label}`}
-        className="flex size-12 items-center justify-center rounded-full bg-surface text-ink shadow-soft tap disabled:opacity-35 active:scale-95 transition-transform"
+        className="press btn-gloss-card flex size-12 items-center justify-center rounded-full bg-surface text-ink ring-1 ring-line/60 tap no-select active:scale-90 disabled:opacity-35"
       >
         <Icon name="plus" size={20} />
       </button>

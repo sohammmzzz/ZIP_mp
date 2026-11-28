@@ -1,7 +1,8 @@
 'use client';
 
-import { AnimatePresence, m, useReducedMotion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCalm } from '@/components/providers/useCalm';
 import { dur, ease, spring } from '@/styles/motion';
 import { cx } from './cx';
 
@@ -71,8 +72,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Toasts slide up and settle like a sign hung on a string: a small swing about the top edge that
+ * dies out on `spring.string`. Fade only under reduced motion (OS or in-app override).
+ */
 function ToastViewport({ items, onDismiss }: { items: ToastItem[]; onDismiss: (id: string) => void }) {
-  const reduce = useReducedMotion();
+  const reduce = useCalm();
   return (
     <div
       className="pointer-events-none fixed inset-x-0 z-[70] mx-auto flex w-full max-w-[480px] flex-col items-stretch gap-2 px-3"
@@ -85,14 +90,30 @@ function ToastViewport({ items, onDismiss }: { items: ToastItem[]; onDismiss: (i
           <m.div
             key={it.id}
             layout={false}
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98 }}
-            animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, y: 8, transition: { duration: dur.base, ease: ease.exit } }}
-            transition={reduce ? { duration: dur.base } : spring.soft}
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 28, rotate: -4, scale: 0.97 }}
+            animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, rotate: 0, scale: 1 }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, y: 10, rotate: 1.5, scale: 0.98, transition: { duration: dur.base, ease: ease.exit } }}
+            transition={
+              reduce
+                ? { duration: dur.base }
+                : { ...spring.soft, rotate: spring.string, opacity: { duration: dur.gentle, ease: ease.out } }
+            }
+            style={{ transformOrigin: '50% -12px' }}
             className={cx(
-              'pointer-events-auto flex items-center gap-3 rounded-2xl border border-line/70 bg-surface px-4 py-3 shadow-lift',
+              'pointer-events-auto relative flex items-center gap-3 overflow-hidden rounded-[20px] border border-line/70 bg-surface/95 px-4 py-3 shadow-lift backdrop-blur-md',
             )}
           >
+            {it.tone && it.tone !== 'default' && (
+              <span
+                aria-hidden
+                className={cx(
+                  'absolute inset-y-3 left-0 w-[3px] rounded-r-full',
+                  it.tone === 'you' && 'bg-you',
+                  it.tone === 'them' && 'bg-them',
+                  it.tone === 'ok' && 'bg-ok',
+                )}
+              />
+            )}
             {it.leading && (
               <m.span
                 className="text-xl leading-none"
@@ -122,7 +143,7 @@ function ToastViewport({ items, onDismiss }: { items: ToastItem[]; onDismiss: (i
             {it.action ? (
               <button
                 type="button"
-                className="-my-1 -mr-1 h-11 shrink-0 rounded-full px-3 text-[15px] font-medium text-you-ink tap"
+                className="press -my-1 -mr-1 h-11 shrink-0 rounded-full bg-you-soft px-4 text-[15px] font-medium text-you-ink tap active:scale-[0.97]"
                 onClick={() => {
                   it.action!.onClick();
                   onDismiss(it.id);
@@ -134,7 +155,7 @@ function ToastViewport({ items, onDismiss }: { items: ToastItem[]; onDismiss: (i
               <button
                 type="button"
                 aria-label="dismiss"
-                className="-my-1 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-muted tap"
+                className="press -my-1 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-muted tap active:bg-surface-2"
                 onClick={() => onDismiss(it.id)}
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>

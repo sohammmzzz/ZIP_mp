@@ -1,0 +1,106 @@
+/* brand sprint styles (DESIGN.md). Plain CSS; tokens from globals.css. */
+
+/* ───────── can metal helpers (derived from tokens; follow light/dark automatically) ───────── */
+:root {
+  --can-hi: color-mix(in srgb, var(--surface) 35%, white); /* specular */
+  --can-lo: rgb(var(--scrim)); /* shading */
+  --can-eye: rgb(var(--scrim)); /* eyes + mouth: always dark, reads on tin in both themes */
+}
+
+/* ───────── characters ───────── */
+.can-buddy,
+.can-pair {
+  overflow: visible;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.can-buddy[data-interactive],
+.can-pair .can-hit {
+  cursor: pointer;
+}
+.can-pair .can-pluck {
+  cursor: grab;
+  touch-action: none;
+}
+.can-pair .can-pluck:active {
+  cursor: grabbing;
+}
+.can-buddy:focus-visible,
+.can-pair .can-hit:focus-visible {
+  outline: 2px solid var(--you);
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+
+/* ───────── launch overlay (base rules + failsafe live in globals.css) ───────── */
+.launch-overlay {
+  overflow: hidden;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Once JS has taken over, it owns the timing (and its own hard cap); the CSS failsafe is only for no-JS. */
+.launch-overlay[data-js] {
+  animation: none;
+}
+:root[data-launch="replay"] .launch-overlay {
+  display: grid;
+}
+
+/* night on one side, morning on the other, over oat paper */
+.launch-sky {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(70% 55% at 14% 22%, color-mix(in oklab, var(--them-soft) 85%, transparent) 0%, transparent 72%),
+    radial-gradient(65% 50% at 88% 18%, color-mix(in oklab, var(--butter) 55%, transparent) 0%, transparent 70%),
+    linear-gradient(100deg, color-mix(in oklab, var(--ink) 6%, var(--bg)) 0%, var(--bg) 46%, color-mix(in oklab, var(--butter) 16%, var(--bg)) 100%);
+}
+.launch-stage {
+  position: relative;
+  width: min(100vw, 520px);
+  aspect-ratio: 360 / 400;
+  transform: translateY(-4dvh);
+}
+.launch-scene {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 58%;
+}
+.launch-scene > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.launch-words {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 66%;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  opacity: 0;
+}
+.launch-words .launch-name {
+  font-family: var(--font-display);
+  font-size: clamp(40px, 11vw, 52px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variation-settings: "SOFT" 100, "opsz" 72;
+}
+.launch-words .launch-tag {
+  font-size: 15px;
+  color: var(--muted);
+}

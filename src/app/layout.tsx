@@ -25,8 +25,8 @@ const dmMono = DM_Mono({
   display: 'swap',
 });
 
-const PAPER = '#FBF7F2';
-const PLUM = '#1C1820';
+const PAPER = '#F6EEE4';
+const PLUM = '#1E1618';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'),
@@ -74,12 +74,14 @@ function SPLASH_IMAGES() {
 }
 
 /**
- * Runs before first paint: applies the saved theme and decides the launch animation mode
- * (full on first launch, short afterwards, skip if opened < 30 min ago, reduced for
- * prefers-reduced-motion). See LaunchAnimation.
+ * Runs before first paint: applies the saved theme and decides the launch animation mode.
+ * The launch plays on every cold start of the app/PWA: a sessionStorage marker makes it once per app
+ * session (a fresh tab or PWA window starts with empty sessionStorage), so in-app reloads skip it.
+ * Never on /admin, /dev, /offline, /serwist. 'reduced' (OS setting or the in-app motion pref) shows a
+ * still logo. Keep the key in sync with LAUNCH_SESSION_KEY in src/lib/launch.ts. See LaunchAnimation.
  */
-const PREPAINT = `(function(){var d=document.documentElement;try{var p=JSON.parse(localStorage.getItem('tincan:prefs')||'{}');if(p.theme==='light'||p.theme==='dark')d.setAttribute('data-theme',p.theme)}catch(e){}
-try{var m='full',path=location.pathname;if(/^\\/(admin|dev|offline|serwist)(\\/|$)/.test(path)){m='skip'}else{var last=+(localStorage.getItem('tincan:launch:last')||0);if(Date.now()-last<18e5){m='skip'}else if(localStorage.getItem('tincan:launch:seen')){m='short'}if(m!=='skip'&&matchMedia('(prefers-reduced-motion: reduce)').matches)m='reduced'}localStorage.setItem('tincan:launch:last',String(Date.now()));d.setAttribute('data-launch',m)}catch(e){d.setAttribute('data-launch','short')}})();`;
+const PREPAINT = `(function(){var d=document.documentElement,p={};try{p=JSON.parse(localStorage.getItem('tincan:prefs')||'{}')||{};if(p.theme==='light'||p.theme==='dark')d.setAttribute('data-theme',p.theme)}catch(e){}
+var m='full';try{if(['admin','dev','offline','serwist'].indexOf(location.pathname.split('/')[1])>-1){m='skip'}else{var k='tincan:launch:session';if(sessionStorage.getItem(k)){m='skip'}else{sessionStorage.setItem(k,'1');if(p.motion==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches)m='reduced'}}}catch(e){m='full'}d.setAttribute('data-launch',m)})();`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

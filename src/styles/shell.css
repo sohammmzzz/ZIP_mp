@@ -1,0 +1,432 @@
+/* shell sprint styles (DESIGN.md). Plain CSS; tokens from globals.css. Owner: agent B. */
+
+:root {
+  --tc-ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+  --tc-ease-inout: cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+/* ═════════════════════════ ambient backgrounds (DESIGN.md §7) ═════════════════════════ */
+/* <AmbientBackground> renders .amb inside a `relative` parent. Pure CSS transform/opacity loops. */
+.amb {
+  --amb-i: 1;
+  position: absolute;
+  inset: 0;
+  z-index: -1; /* behind content: the parent (.app-column) isolates the stacking context */
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.amb > * {
+  position: absolute;
+  pointer-events: none;
+}
+.amb * {
+  will-change: transform, opacity;
+}
+
+/* paper: two huge, soft blush & sage blobs drifting */
+.amb-blob {
+  width: 120%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(8px);
+}
+.amb-blob--you {
+  top: -38%;
+  left: -42%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--you) 34%, transparent), transparent 72%);
+  opacity: calc(0.55 * var(--amb-i));
+  animation: amb-drift-a 26s var(--tc-ease-inout) infinite alternate;
+}
+.amb-blob--them {
+  bottom: -40%;
+  right: -48%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--them) 30%, transparent), transparent 72%);
+  opacity: calc(0.5 * var(--amb-i));
+  animation: amb-drift-b 30s var(--tc-ease-inout) infinite alternate;
+}
+.amb-grain {
+  inset: 0;
+  background-image: radial-gradient(color-mix(in oklab, var(--ink) 5%, transparent) 0.6px, transparent 0.7px);
+  background-size: 14px 14px;
+  opacity: calc(0.8 * var(--amb-i));
+}
+@keyframes amb-drift-a {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(9%, 6%, 0) scale(1.08);
+  }
+}
+@keyframes amb-drift-b {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1.04);
+  }
+  100% {
+    transform: translate3d(-8%, -7%, 0) scale(0.96);
+  }
+}
+
+/* sky: evening-to-day gradient with slowly twinkling butter stars */
+.amb-sky {
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--them-soft) 70%, var(--bg)) 0%,
+    color-mix(in oklab, var(--you-soft) 55%, var(--bg)) 42%,
+    var(--bg) 78%
+  );
+  opacity: calc(0.9 * var(--amb-i));
+}
+.amb-sky-warm {
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--butter) 55%, var(--bg)) 0%,
+    color-mix(in oklab, var(--you-soft) 40%, var(--bg)) 46%,
+    var(--bg) 80%
+  );
+  opacity: 0;
+  animation: amb-dawn 28s var(--tc-ease-inout) infinite alternate;
+}
+@keyframes amb-dawn {
+  0%,
+  15% {
+    opacity: 0;
+  }
+  85%,
+  100% {
+    opacity: calc(0.75 * var(--amb-i));
+  }
+}
+.amb-star {
+  width: var(--s, 8px);
+  height: var(--s, 8px);
+  color: var(--butter);
+  opacity: calc(0.35 * var(--amb-i));
+  animation: amb-twinkle var(--d, 7s) var(--tc-ease-inout) var(--delay, 0s) infinite;
+}
+.amb-star svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@keyframes amb-twinkle {
+  0%,
+  100% {
+    opacity: calc(0.18 * var(--amb-i));
+    transform: scale(0.8) rotate(0deg);
+  }
+  50% {
+    opacity: calc(0.85 * var(--amb-i));
+    transform: scale(1.06) rotate(12deg);
+  }
+}
+
+/* thread: two faint latte strings slowly swaying */
+.amb-thread {
+  left: -10%;
+  width: 120%;
+  height: 30%;
+  color: var(--latte);
+  opacity: calc(0.22 * var(--amb-i));
+  transform-origin: 50% 0%;
+}
+.amb-thread svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.amb-thread--a {
+  top: 14%;
+  animation: amb-sway-a 14s var(--tc-ease-inout) infinite alternate;
+}
+.amb-thread--b {
+  top: 58%;
+  opacity: calc(0.16 * var(--amb-i));
+  animation: amb-sway-b 19s var(--tc-ease-inout) -6s infinite alternate;
+}
+@keyframes amb-sway-a {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(-1.2deg) scaleY(0.92);
+  }
+  100% {
+    transform: translate3d(2%, 4px, 0) rotate(1.4deg) scaleY(1.08);
+  }
+}
+@keyframes amb-sway-b {
+  0% {
+    transform: translate3d(1%, 3px, 0) rotate(1deg) scaleY(1.06);
+  }
+  100% {
+    transform: translate3d(-2%, -2px, 0) rotate(-1.6deg) scaleY(0.9);
+  }
+}
+
+/* pause when hidden or offscreen; off under reduced motion */
+:root[data-hidden] .amb *,
+.amb[data-paused] * {
+  animation-play-state: paused !important;
+}
+:root[data-motion="reduce"] .amb *,
+:root[data-motion="reduced"] .amb * {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .amb * {
+    animation: none !important;
+  }
+}
+
+/* ═════════════════════════ page transitions ═════════════════════════ */
+/* The thread that sweeps across the top of a page as it arrives (PageTransition). */
+.page-thread {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: env(safe-area-inset-top);
+  height: 8px;
+  z-index: 35;
+  pointer-events: none;
+  overflow: hidden;
+}
+.page-thread__pull {
+  position: absolute;
+  inset: 0;
+}
+.page-thread__line {
+  position: absolute;
+  left: 0;
+  right: 3px;
+  top: 3px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--latte) 50%, transparent) 35%,
+    color-mix(in oklab, var(--you) 75%, transparent)
+  );
+}
+.page-thread__knot {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--you);
+}
+
+/* React <ViewTransition> (Next 16): the old page drifts up and dissolves while the new one
+   settles in with Motion. Clicks pass through to the live page. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(.tc-page-exit) {
+  animation: tc-vt-out 260ms var(--tc-ease-out) both;
+}
+::view-transition-new(.tc-page-exit) {
+  animation: none;
+}
+@keyframes tc-vt-out {
+  from {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.992);
+    filter: blur(3px);
+  }
+}
+/* The tab bar is the spatial anchor: it never animates with the page. */
+::view-transition-group(tc-tabbar) {
+  animation: none;
+  z-index: 50;
+}
+::view-transition-old(tc-tabbar) {
+  display: none;
+}
+::view-transition-new(tc-tabbar) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.tc-page-exit) {
+    animation: tc-vt-fade 160ms linear both;
+  }
+}
+:root[data-motion="reduce"]::view-transition-old(.tc-page-exit),
+:root[data-motion="reduced"]::view-transition-old(.tc-page-exit) {
+  animation: tc-vt-fade 160ms linear both;
+}
+@keyframes tc-vt-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ═════════════════════════ tab bar ═════════════════════════ */
+@layer components {
+.tabbar {
+  view-transition-name: tc-tabbar;
+  background: color-mix(in oklab, var(--surface) 78%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  border-top: 1px solid color-mix(in oklab, var(--line) 80%, transparent);
+  box-shadow: 0 -10px 30px -18px rgb(120 70 80 / 0.28);
+  border-radius: 22px 22px 0 0;
+}
+.tabbar-string {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 3px;
+  height: 10px;
+  color: var(--latte);
+  overflow: visible;
+  pointer-events: none;
+}
+}
+
+/* Component classes live in the components layer so Tailwind utilities passed via className win. */
+@layer components {
+  /* ═════════════════════════ press feel (UI kit) ═════════════════════════ */
+  /* Soft inner highlight on filled buttons: a little top light, a little bottom shade. */
+  .btn-gloss {
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, white 22%, transparent),
+      inset 0 -2px 0 color-mix(in oklab, black 10%, transparent),
+      var(--shadow);
+  }
+  .btn-gloss-soft {
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, white 55%, transparent),
+      inset 0 -1px 0 color-mix(in oklab, var(--ink) 6%, transparent);
+  }
+  .btn-gloss-card {
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, white 60%, transparent),
+      var(--shadow);
+  }
+  /* dark theme ("cocoa night"): much less top light */
+  :root[data-theme="dark"] .btn-gloss-soft {
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, white 7%, transparent),
+      inset 0 -1px 0 color-mix(in oklab, black 25%, transparent);
+  }
+  :root[data-theme="dark"] .btn-gloss-card,
+  :root[data-theme="dark"] .card-cream {
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, white 6%, transparent),
+      var(--shadow);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .btn-gloss-soft {
+      box-shadow:
+        inset 0 1px 0 color-mix(in oklab, white 7%, transparent),
+        inset 0 -1px 0 color-mix(in oklab, black 25%, transparent);
+    }
+    :root:not([data-theme="light"]) .btn-gloss-card,
+    :root:not([data-theme="light"]) .card-cream {
+      box-shadow:
+        inset 0 1px 0 color-mix(in oklab, white 6%, transparent),
+        var(--shadow);
+    }
+  }
+  /* CSS press for links styled as buttons (no Motion on links). */
+  .press {
+    transition:
+      transform 80ms var(--tc-ease-out),
+      background-color 150ms var(--tc-ease-out),
+      color 150ms var(--tc-ease-out),
+      box-shadow 150ms var(--tc-ease-out),
+      opacity 150ms var(--tc-ease-out);
+  }
+  .press:active {
+    transform: scale(0.97);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .press:active {
+      transform: none;
+    }
+  }
+  :root[data-motion="reduce"] .press:active {
+    transform: none;
+  }
+
+  /* Card: cream with a hairline, a warm shadow and a tiny top light. */
+  .card-cream {
+    background: var(--surface);
+    border: 1px solid color-mix(in oklab, var(--line) 85%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, white 50%, transparent),
+      var(--shadow);
+  }
+  .card-wash-you {
+    background:
+      radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--you-soft) 90%, transparent), transparent 70%),
+      var(--surface);
+  }
+  .card-wash-them {
+    background:
+      radial-gradient(120% 90% at 100% 0%, color-mix(in oklab, var(--them-soft) 90%, transparent), transparent 70%),
+      var(--surface);
+  }
+  .card-wash-butter {
+    background:
+      radial-gradient(120% 90% at 50% 0%, color-mix(in oklab, var(--butter) 45%, transparent), transparent 72%),
+      var(--surface);
+  }
+
+  /* Input focus glow in blush. */
+  .field {
+    box-shadow: inset 0 1px 2px rgb(58 42 46 / 0.05);
+    transition:
+      border-color 160ms var(--tc-ease-out),
+      box-shadow 220ms var(--tc-ease-out),
+      background-color 160ms var(--tc-ease-out);
+  }
+  .field:focus-within {
+    box-shadow:
+      0 0 0 4px color-mix(in oklab, var(--you) 16%, transparent),
+      0 8px 22px -14px color-mix(in oklab, var(--you) 70%, transparent);
+  }
+}
+
+/* Presence: playing = a slow sage ripple. */
+.presence-ripple {
+  animation: presence-ripple 2.8s var(--tc-ease-out) infinite;
+}
+@keyframes presence-ripple {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(2.3);
+    opacity: 0;
+  }
+}
+:root[data-hidden] .presence-ripple {
+  animation-play-state: paused;
+}
+:root[data-motion="reduce"] .presence-ripple,
+:root[data-motion="reduced"] .presence-ripple {
+  animation: none;
+  opacity: 0;
+}
+:root[data-motion="reduce"] .breathe,
+:root[data-motion="reduced"] .breathe {
+  animation: none;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .presence-ripple {
+    animation: none;
+    opacity: 0;
+  }
+}

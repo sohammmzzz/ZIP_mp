@@ -122,7 +122,7 @@ function SoloGameInner({ level, onComplete, onNext, bestMs, persist = true, head
             {board.path.length}/{level.size * level.size}
           </span>
           <span className="text-[12px] text-faint tabular">
-            {board.backtracks === 0 ? 'no steps back' : `${board.backtracks} back`}
+            {board.completed ? 'tied off ♡' : board.backtracks === 0 ? 'no steps back' : `${board.backtracks} back`}
           </span>
         </div>
       </div>
@@ -136,10 +136,14 @@ function SoloGameInner({ level, onComplete, onNext, bestMs, persist = true, head
           <div className="flex h-[78px] w-full items-center">
             <button
               type="button"
-              onClick={() => (onNext ? onNext() : setSheet(true))}
-              className="h-[54px] w-full rounded-[18px] bg-ink text-[17px] font-medium text-bg tap transition-transform active:scale-[0.97]"
+              onClick={() => {
+                haptic('press');
+                if (onNext) onNext();
+                else setSheet(true);
+              }}
+              className="zip-key h-[54px] w-full rounded-[18px] bg-ink text-[17px] font-medium text-bg tap transition-transform active:scale-[0.97]"
             >
-              {onNext ? 'another one →' : 'see how it went'}
+              {onNext ? 'another one, same string →' : 'see how it went'}
             </button>
           </div>
         ) : (

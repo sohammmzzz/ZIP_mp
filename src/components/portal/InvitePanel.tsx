@@ -153,7 +153,7 @@ export function InvitePanel({ userId, myName, initialInvite, onPaired, startWith
               <button
                 type="button"
                 onClick={copy}
-                className="mx-auto mt-3 flex items-center justify-center gap-1.5 rounded-2xl px-2 py-1 tap"
+                className="mx-auto mt-3 flex items-center justify-center gap-1 rounded-2xl px-1 py-1 portal-press"
                 aria-label={invite ? `copy code ${invite.code.split('').join(' ')}` : 'loading code'}
               >
                 {(invite?.code ?? '······').split('').map((ch, i) => (
@@ -162,7 +162,7 @@ export function InvitePanel({ userId, myName, initialInvite, onPaired, startWith
                     initial={calm ? false : { opacity: 0, y: 8 }}
                     animate={{ opacity: invite ? 1 : 0.35, y: 0 }}
                     transition={{ ...t.base, delay: calm ? 0 : i * 0.045 }}
-                    className="flex h-[54px] w-[42px] items-center justify-center rounded-xl bg-surface-2 font-display text-[30px] font-soft text-ink tabular"
+                    className="flex h-[52px] w-[38px] items-center justify-center rounded-xl border border-line/70 bg-surface-2 font-display text-[30px] font-soft text-ink tabular shadow-[inset_0_-2px_0_var(--line)]"
                   >
                     {ch}
                   </m.span>
@@ -242,15 +242,15 @@ export function InvitePanel({ userId, myName, initialInvite, onPaired, startWith
   );
 }
 
-/** Waiting state: one softly breathing periwinkle dot (CSS; pauses when hidden / reduced motion). */
+/** Waiting state: a slack little string ending in an untied knot (still; the hero can carries the sway). */
 function WaitingLine() {
   return (
     <div className="flex items-center justify-center gap-2.5 text-[14px] text-muted" role="status">
-      <span className="relative inline-flex size-2" aria-hidden>
-        <span className="breathe absolute inset-0 rounded-full bg-them/40" style={{ transform: 'scale(1.8)' }} />
-        <span className="relative size-full rounded-full bg-them" />
-      </span>
-      we&apos;ll let you know the moment they join
+      <svg width={30} height={14} viewBox="0 0 30 14" aria-hidden className="shrink-0">
+        <path d="M1 4 Q10 13 22 7" fill="none" stroke="var(--latte)" strokeWidth={1.8} strokeLinecap="round" />
+        <circle cx={25} cy={6} r={3} fill="none" stroke="var(--them)" strokeWidth={1.8} />
+      </svg>
+      the other can&apos;s waiting. we&apos;ll ring you when they pick up.
     </div>
   );
 }

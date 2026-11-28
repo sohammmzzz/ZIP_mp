@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { KEYS, session } from '@/lib/storage';
 import { markInstallEligible } from '@/lib/pwa';
+import { haptic } from '@/lib/haptics';
+import { playLaunch } from '@/lib/launch';
 import {
   authApi,
   normaliseUsername,
@@ -14,17 +16,23 @@ import {
   validatePassword,
   validateUsername,
 } from './authApi';
+import { useAuthBuddy, useBuddyField } from './AuthBuddy';
+import { FormNote } from './FormNote';
 
 type Field = 'username' | 'displayName' | 'password';
 
 export function SignupForm() {
   const router = useRouter();
   const params = useSearchParams();
+  const buddy = useAuthBuddy();
   const [values, setValues] = useState({ username: '', displayName: '', password: '' });
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [serverField, setServerField] = useState<Partial<Record<Field, string>>>({});
   const [busy, setBusy] = useState(false);
+  const userField = useBuddyField('username', values.username);
+  const nameField = useBuddyField('displayName', values.displayName);
+  const passField = useBuddyField('password', values.password);
 
   const errs = {
     username: serverField.username ?? validateUsername(values.username),
@@ -35,14 +43,20 @@ export function SignupForm() {
   const set = (f: Field, v: string) => {
     setValues((s) => ({ ...s, [f]: v }));
     setServerField((s) => ({ ...s, [f]: undefined }));
+    buddy.type(v.length);
   };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setTouched({ username: true, displayName: true, password: true });
-    if (errs.username || errs.displayName || errs.password) return;
+    if (errs.username || errs.displayName || errs.password) {
+      buddy.setStatus('error');
+      haptic('blocked');
+      return;
+    }
     setBusy(true);
     setFormError(null);
+    buddy.setStatus('busy');
     try {
       await authApi.signup({ username: values.username, password: values.password, displayName: values.displayName.trim() });
       // Accept a pending invite carried over from /join/[code].
@@ -58,14 +72,19 @@ export function SignupForm() {
           dest = `/join/${code}`; // show the invite page with its error state
         }
       }
+      buddy.setStatus('success');
+      haptic('success');
+      await playLaunch('hello');
       // New accounts always go through onboarding (name/emoji/timezone/invite).
       router.replace(dest);
       router.refresh();
     } catch (err) {
       const msg = (err as Error).message;
       if (/username/i.test(msg) || (err as { status?: number }).status === 409) {
-        setServerField({ username: /taken|exists/i.test(msg) ? 'that username is taken. try another?' : msg });
+        setServerField({ username: /taken|exists/i.test(msg) ? 'someone already has that can. try another username?' : msg });
       } else setFormError(msg);
+      buddy.setStatus('error');
+      haptic('blocked');
       setBusy(false);
     }
   };
@@ -89,6 +108,7 @@ export function SignupForm() {
           maxLength={20}
           value={values.username}
           onChange={(e) => set('username', normaliseUsername(e.target.value))}
+          {...userField}
           onBlur={() => setTouched((t) => ({ ...t, username: true }))}
           error={show('username')}
         />
@@ -101,6 +121,7 @@ export function SignupForm() {
           maxLength={30}
           value={values.displayName}
           onChange={(e) => set('displayName', e.target.value)}
+          {...nameField}
           onBlur={() => setTouched((t) => ({ ...t, displayName: true }))}
           error={show('displayName')}
         />
@@ -108,27 +129,27 @@ export function SignupForm() {
           label="password"
           name="password"
           revealable
-          hint="8 characters or more."
+          hint="8 characters or more. your can won’t peek."
           autoComplete="new-password"
           enterKeyHint="done"
           value={values.password}
           onChange={(e) => set('password', e.target.value)}
+          {...passField}
           onBlur={() => setTouched((t) => ({ ...t, password: true }))}
           error={show('password')}
         />
-        {formError && (
-          <p role="alert" className="rounded-2xl bg-you/10 px-4 py-3 text-[14px] text-you-ink">
-            {formError}
-          </p>
-        )}
+        {formError && <FormNote key={formError}>{formError}</FormNote>}
       </div>
       <div className="mt-auto flex flex-col gap-3 pt-8">
         <Button type="submit" size="lg" block loading={busy}>
-          make my account
+          make my can
         </Button>
         <p className="text-center text-[15px] text-muted">
           already have one?{' '}
-          <Link href={loginHref} className="font-medium text-ink underline decoration-line underline-offset-4">
+          <Link
+            href={loginHref}
+            className="inline-flex min-h-11 items-center font-medium text-ink underline decoration-line underline-offset-4 tap"
+          >
             log in
           </Link>
         </p>

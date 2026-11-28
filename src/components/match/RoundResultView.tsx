@@ -14,7 +14,7 @@ import { isFlawless, kindLine, roundHeadline, roundOutcome, resultLabel } from '
 import type { MatchChannelApi } from '@/games/path/match/useMatchChannel';
 import type { MatchSnapshot, ResultView } from '@/games/path/match/types';
 import { dur, ease, spring } from '@/styles/motion';
-import { CountUp, PokeBar, WaitingDots } from './bits';
+import { CountUp, PokeBar, TugOfWar, WaitingDots } from './bits';
 import { MatchHeader, roundTitle } from './MatchHeader';
 
 export const AUTO_READY_MS = 8000;
@@ -121,7 +121,19 @@ export function RoundResultView({ snap, info, channel }: { snap: MatchSnapshot; 
           {roundHeadline(outcome, round.number, name)}
         </m.h1>
 
-        <div className="rounded-[var(--radius-card)] border border-line/70 bg-surface px-4 py-2 shadow-soft">
+        <TugOfWar
+          lean={outcome === 'me' ? -1 : outcome === 'partner' ? 1 : 0}
+          delay={0.35}
+          moodYou={outcome === 'me' ? 'cheer' : outcome === 'tie' ? 'love' : outcome === 'partner' ? 'sad' : 'thinking'}
+          moodThem={outcome === 'partner' ? 'cheer' : outcome === 'tie' ? 'love' : outcome === 'me' ? 'sad' : 'thinking'}
+        />
+
+        <m.div
+          className="rounded-[var(--radius-card)] border border-line/70 bg-surface px-4 py-2 shadow-soft"
+          initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.6, ease: [0.32, 0.72, 0, 1], delay: 0.1 }}
+        >
           <Row name="you" r={round.me} who="you" winner={outcome === 'me' || outcome === 'tie'} delay={0.15} />
           <Row name={name} r={round.partner} who="them" winner={outcome === 'partner' || outcome === 'tie'} delay={0.3} />
           <div className="my-1 h-px bg-line" />
@@ -137,7 +149,7 @@ export function RoundResultView({ snap, info, channel }: { snap: MatchSnapshot; 
               </span>
             </span>
           </div>
-        </div>
+        </m.div>
 
         <m.p
           className="text-center text-[15px] text-muted"

@@ -34,7 +34,7 @@ async function call<T>(url: string, init?: RequestInit & { json?: unknown }): Pr
       cache: 'no-store',
     });
   } catch {
-    throw new ApiError("can't reach tincan right now. check your connection?", 0);
+    throw new ApiError("can't reach tincan. the line's a bit quiet, check your connection?", 0);
   }
   let body: unknown = null;
   try {
@@ -50,10 +50,10 @@ async function call<T>(url: string, init?: RequestInit & { json?: unknown }): Pr
 }
 
 function friendlyStatus(status: number) {
-  if (status === 401) return 'that username and password don’t match.';
-  if (status === 409) return 'that username is taken.';
-  if (status === 429) return 'too many tries. take a breath and try again in a minute.';
-  if (status >= 500) return 'something went wrong on our side. try again?';
+  if (status === 401) return 'hmm, that username and password don’t match.';
+  if (status === 409) return 'someone already has that can. try another username?';
+  if (status === 429) return 'too many tries. take a breath, then try again in a minute.';
+  if (status >= 500) return 'something tangled on our side. try again?';
   return 'that didn’t work. try again?';
 }
 
@@ -77,24 +77,24 @@ export function safeNext(next: string | null | undefined, fallback: string): str
 }
 
 export function validateUsername(u: string): string | null {
-  if (!u) return 'pick a username.';
-  if (u.length < 3) return 'at least 3 characters.';
-  if (u.length > 20) return '20 characters max.';
-  if (!USERNAME_RE.test(u)) return 'lowercase letters, numbers and _ only.';
+  if (!u) return 'pick a username. it’s how you’ll log in.';
+  if (u.length < 3) return 'a little longer: 3 characters at least.';
+  if (u.length > 20) return '20 characters max, sorry.';
+  if (!USERNAME_RE.test(u)) return 'just a–z, 0–9 and _ please.';
   return null;
 }
 
 export function validatePassword(p: string): string | null {
-  if (!p) return 'you’ll need a password.';
-  if (p.length < 8) return 'at least 8 characters, please.';
-  if (p.length > 72) return 'that’s a bit long (72 max).';
+  if (!p) return 'your can needs a password.';
+  if (p.length < 8) return '8 characters or more, please.';
+  if (p.length > 72) return 'that’s a lot of password (72 max).';
   return null;
 }
 
 export function validateDisplayName(n: string): string | null {
   const t = n.trim();
   if (!t) return 'what should your person call you?';
-  if (t.length > 30) return '30 characters max.';
+  if (t.length > 30) return '30 characters max. short and sweet.';
   return null;
 }
 

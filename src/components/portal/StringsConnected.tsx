@@ -1,68 +1,72 @@
 'use client';
 
 import { m } from 'motion/react';
-import { useEffect } from 'react';
-import { KNOT_PATH } from '@/components/brand/Can';
+import { useEffect, useState } from 'react';
+import { CanPair, type CanMood } from '@/components/brand/CanBuddy';
 import { haptic } from '@/lib/haptics';
 import { markInstallEligible } from '@/lib/pwa';
 import { clink } from './lib/clink';
 import { useCalmMotion } from './MotionPrefs';
 
 /**
- * The one-time "strings connected" moment (§3.3 #14): two dots on either side, a string draws
- * between them, a tiny knot ties in the middle and a soft clink plays (if sound is on). ~900ms.
+ * The one-time "strings connected" moment (§3.3 #14): the two can characters stand on a slack
+ * string, then it pulls taut, a heart knot ties in the middle, both cans light up, and a soft clink
+ * plays (if sound is on). ~900ms. Each person's emoji floats above their can.
  */
 export function StringsConnected({ myEmoji, theirEmoji, theirName }: { myEmoji: string; theirEmoji: string; theirName: string }) {
   const calm = useCalmMotion();
+  const [tied, setTied] = useState(false);
+  const [settled, setSettled] = useState(false);
+
   useEffect(() => {
     markInstallEligible();
-    const id = setTimeout(
+    const tie = setTimeout(
       () => {
+        setTied(true);
         haptic('success');
         clink();
       },
       calm ? 0 : 820,
     );
-    return () => clearTimeout(id);
+    const settle = setTimeout(() => setSettled(true), calm ? 0 : 2400);
+    return () => {
+      clearTimeout(tie);
+      clearTimeout(settle);
+    };
   }, [calm]);
 
-  const draw = calm ? { duration: 0 } : { duration: 0.7, delay: 0.15, ease: [0.2, 0, 0, 1] as [number, number, number, number] };
+  const mood: CanMood = !tied ? 'idle' : settled ? 'happy' : 'love';
 
   return (
     <div className="flex flex-col items-center text-center" role="status" aria-live="polite">
       <div className="relative w-full max-w-[340px]">
-        <svg viewBox="0 0 300 120" className="w-full overflow-visible" fill="none" aria-hidden>
-          <m.path
-            d="M48 64 C110 86 190 86 252 64"
-            stroke="var(--ink)"
-            strokeWidth={2.4}
-            strokeLinecap="round"
-            initial={{ pathLength: calm ? 1 : 0 }}
-            animate={{ pathLength: 1 }}
-            transition={draw}
-          />
-          <m.circle cx={48} cy={64} r={9} fill="var(--you)" initial={calm ? false : { scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 380, damping: 18 }} />
-          <m.circle cx={252} cy={64} r={9} fill="var(--them)" initial={calm ? false : { scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 380, damping: 18, delay: 0.08 }} />
-          <g transform="translate(150 80.5)">
-            <m.path
-              d={KNOT_PATH}
-              transform="scale(1.5)"
-              stroke="var(--you)"
-              strokeWidth={1.9}
-              strokeLinejoin="round"
-              fill="var(--bg)"
-              initial={calm ? false : { pathLength: 0, opacity: 0 }}
-              animate={{ pathLength: 1, opacity: 1 }}
-              transition={calm ? { duration: 0 } : { duration: 0.3, delay: 0.75 }}
-            />
-          </g>
-        </svg>
-        <span className="absolute left-[16%] top-[2%] -translate-x-1/2 text-[30px]" aria-hidden>
+        <CanPair
+          width={340}
+          className="h-auto w-full"
+          moodYou={tied ? mood : 'thinking'}
+          moodThem={mood}
+          tension={tied ? 0.8 : 0}
+          knot={tied}
+          label={`your can and ${theirName}'s can, tied together`}
+        />
+        <m.span
+          className="pointer-events-none absolute left-[17.7%] top-[2%] -translate-x-1/2 text-[26px]"
+          aria-hidden
+          initial={calm ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: [0.32, 0.72, 0, 1] }}
+        >
           {myEmoji}
-        </span>
-        <span className="absolute left-[84%] top-[2%] -translate-x-1/2 text-[30px]" aria-hidden>
+        </m.span>
+        <m.span
+          className="pointer-events-none absolute left-[82.3%] top-[2%] -translate-x-1/2 text-[26px]"
+          aria-hidden
+          initial={calm ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.08, ease: [0.32, 0.72, 0, 1] }}
+        >
           {theirEmoji}
-        </span>
+        </m.span>
       </div>
       <m.h2
         className="mt-4 font-display font-soft text-[32px] leading-tight text-ink"

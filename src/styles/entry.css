@@ -1,0 +1,280 @@
+/* entry sprint styles (DESIGN.md). Plain CSS; tokens from globals.css.
+ * Landing, login/signup, join and offline. Motion: transform + opacity only. */
+
+/* ───────── shared ───────── */
+.entry-eyebrow {
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ───────── landing ───────── */
+.entry-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 18px;
+  touch-action: manipulation;
+}
+.entry-hero-pair {
+  width: min(100%, 340px);
+  height: auto;
+}
+.entry-hint {
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 14px;
+  color: var(--muted);
+  opacity: 0;
+  animation: entry-hint 6.5s 1.8s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+@keyframes entry-hint {
+  0% { opacity: 0; transform: translateY(4px); }
+  12% { opacity: 1; transform: none; }
+  80% { opacity: 1; }
+  100% { opacity: 0.55; }
+}
+
+.entry-headline {
+  margin-top: 18px;
+  font-family: var(--font-display);
+  font-variation-settings: "SOFT" 100, "WONK" 0;
+  font-size: clamp(38px, 11.5vw, 54px);
+  line-height: 0.98;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+.entry-headline em {
+  font-style: italic;
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+  color: var(--you-ink);
+}
+
+/* how it works: three knots on one string */
+.entry-beats {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 auto;
+  max-width: 400px;
+  padding: 0;
+  list-style: none;
+}
+.entry-beats::before {
+  content: "";
+  position: absolute;
+  left: 17px;
+  top: 26px;
+  bottom: 40px;
+  width: 0;
+  border-left: 2px solid color-mix(in oklab, var(--latte) 55%, transparent);
+  border-radius: 2px;
+}
+.entry-beat {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 10px 0;
+}
+.entry-beat-knot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-variation-settings: "SOFT" 100;
+  font-size: 17px;
+  border: 2px solid var(--latte);
+  background: var(--surface);
+  color: var(--ink);
+}
+.entry-beat[data-tone="you"] .entry-beat-knot {
+  background: var(--you-soft);
+  border-color: var(--you);
+  color: var(--you-ink);
+}
+.entry-beat[data-tone="them"] .entry-beat-knot {
+  background: var(--them-soft);
+  border-color: var(--them);
+  color: var(--them-ink);
+}
+.entry-beat[data-tone="butter"] .entry-beat-knot {
+  background: var(--butter);
+  border-color: color-mix(in oklab, var(--butter) 60%, var(--latte));
+  color: var(--ink);
+}
+.entry-beat-board {
+  margin-top: 4px;
+  transform: rotate(4deg);
+  filter: drop-shadow(0 6px 10px color-mix(in oklab, var(--latte) 25%, transparent));
+}
+
+/* ───────── auth: the peeking can over a rising sheet ───────── */
+.entry-stage {
+  position: relative;
+  margin-top: 84px;
+}
+.entry-peek {
+  position: absolute;
+  left: 30px;
+  top: -70px;
+  z-index: 0;
+  transform-origin: 50% 100%;
+}
+.entry-sheet {
+  position: relative;
+  z-index: 1;
+  background: var(--surface);
+  border-radius: var(--radius-sheet, 28px) var(--radius-sheet, 28px) 0 0;
+  padding: 26px 20px max(24px, env(safe-area-inset-bottom));
+  box-shadow:
+    0 -1px 0 var(--line),
+    0 -22px 44px -30px color-mix(in oklab, var(--latte) 45%, transparent);
+}
+/* the sheet's rolled lip, like the rim the can is hiding behind */
+.entry-sheet::before {
+  content: "";
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  top: 9px;
+  height: 0;
+  border-top: 1px solid color-mix(in oklab, var(--line) 80%, transparent);
+  border-radius: 1px;
+}
+@media (min-width: 520px) {
+  .entry-sheet {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+}
+
+/* a friendly inline note, tied on with a knot */
+.entry-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border-radius: 16px;
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: left;
+  background: var(--you-soft);
+  color: var(--you-ink);
+  animation: entry-nudge 520ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.entry-note[data-tone="neutral"] {
+  background: var(--surface-2);
+  color: var(--ink);
+  animation-name: entry-arrive;
+}
+.entry-note-knot {
+  flex: none;
+  margin-top: 2px;
+  opacity: 0.85;
+}
+@keyframes entry-nudge {
+  0% { opacity: 0; transform: translateX(0); }
+  20% { opacity: 1; transform: translateX(-5px); }
+  45% { transform: translateX(4px); }
+  70% { transform: translateX(-2px); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes entry-arrive {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ───────── join: their can, holding out the string to your seat ───────── */
+.entry-seat {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  margin: 12px auto 0;
+  aspect-ratio: 340 / 150;
+}
+.entry-seat-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.entry-seat-them {
+  /* sized in container units so the can scales with the svg: 116px tall ≙ 26% of 340 wide */
+  position: absolute;
+  left: 3%;
+  bottom: 4%;
+  width: 26%;
+  z-index: 1;
+}
+.entry-seat-them > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.entry-seat-empty {
+  transition: opacity 600ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.entry-seat[data-slack] .entry-seat-empty {
+  opacity: 0.55;
+}
+.entry-seat--joined {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  aspect-ratio: auto;
+  min-height: 150px;
+}
+
+/* ───────── offline: a can with a cut string ───────── */
+.entry-cut {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-start;
+  margin-left: -40px; /* optically centre can + dangling string */
+}
+.entry-cut-string {
+  width: 120px;
+  height: 130px;
+  /* can 112px tall (85px wide), facing right: hole at (0.708w, 0.592h) = (60, 66);
+     the path starts at (0, 22) in this svg */
+  margin-left: -25px;
+  margin-top: 44px;
+  overflow: visible;
+}
+.entry-cut-sway {
+  transform-box: view-box;
+  transform-origin: 0 22px;
+  animation: entry-sway 7s ease-in-out infinite alternate;
+}
+@keyframes entry-sway {
+  from { transform: rotate(-3deg); }
+  to { transform: rotate(3deg); }
+}
+:root[data-hidden] .entry-cut-sway {
+  animation-play-state: paused;
+}
+
+/* ───────── reduced motion: fades only, no loops ───────── */
+@media (prefers-reduced-motion: reduce) {
+  .entry-cut-sway { animation: none; }
+  .entry-note { animation-name: entry-fade; }
+  .entry-hint { animation-name: entry-fade; }
+}
+:root[data-motion="reduced"] .entry-cut-sway { animation: none; }
+:root[data-motion="reduced"] .entry-note,
+:root[data-motion="reduced"] .entry-hint { animation-name: entry-fade; }
+@keyframes entry-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

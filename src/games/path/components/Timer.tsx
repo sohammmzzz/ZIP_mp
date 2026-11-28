@@ -30,7 +30,7 @@ export interface TimerProps {
 }
 
 /**
- * Fixed-width timer (DM Mono, tabular digits). Updates its own text node via rAF (only when the
+ * A mono clock face (DM Mono, tabular digits) in a cream pill. Fixed-width timer (DM Mono, tabular digits). Updates its own text node via rAF (only when the
  * displayed tenth changes), so the surrounding tree never re-renders while time runs.
  */
 export function Timer({ startedAt, stoppedAt = null, penaltyMs = 0, now = Date.now, who = 'you', tenths = true, className }: TimerProps) {
@@ -59,16 +59,21 @@ export function Timer({ startedAt, stoppedAt = null, penaltyMs = 0, now = Date.n
   }, [startedAt, stoppedAt, penaltyMs, tenths]);
 
   const frozen = stoppedAt != null && startedAt != null;
+  const running = startedAt != null && stoppedAt == null;
   return (
     <span
       role="timer"
       aria-live="off"
       className={cx(
-        'font-mono tabular tracking-tight transition-colors duration-200',
+        'zip-clock font-mono tabular tracking-tight transition-colors duration-200',
+        running && 'is-running',
+        frozen && (who === 'you' ? 'is-you' : 'is-them'),
         frozen ? (who === 'you' ? 'text-you-ink' : 'text-them-ink') : 'text-ink',
         className,
       )}
     >
+      {/* the clock's little hand: butter while running, the player's colour once stopped */}
+      <span className="zip-clock-hand" aria-hidden />
       <span ref={ref}>{formatMs(penaltyMs, tenths)}</span>
     </span>
   );

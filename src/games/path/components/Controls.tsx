@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Sheet } from '@/components/ui/Sheet';
 import { cx } from '@/components/ui/cx';
+import { haptic } from '@/lib/haptics';
 
 export interface ControlsProps {
   onUndo: () => void;
@@ -23,7 +24,7 @@ export interface ControlsProps {
   className?: string;
 }
 
-/** Thumb row: [↶ undo] [⟲ reset] [💡 hint], 56px round buttons. */
+/** Thumb row: [↶ undo] [⟲ reset] [💡 hint], 56px tactile keycaps (a lip that presses in + a haptic). */
 export function Controls({
   onUndo,
   onReset,
@@ -46,17 +47,17 @@ export function Controls({
     <div className={cx('flex flex-col items-center gap-2', className)}>
       <div className="flex items-center justify-center gap-6">
         <div className="flex flex-col items-center gap-1">
-          <IconButton icon="undo" label="undo" onClick={onUndo} disabled={disabled || !canUndo} />
-          <span className="text-[12px] text-muted">undo</span>
+          <IconButton icon="undo" label="undo" className="zip-key" onClick={() => { haptic('press'); onUndo(); }} disabled={disabled || !canUndo} />
+          <span className="text-[12px] lowercase tracking-wide text-muted">undo</span>
         </div>
         <div className="flex flex-col items-center gap-1">
-          <IconButton icon="reset" label="reset" onClick={reset} disabled={disabled || pathLength === 0} />
-          <span className="text-[12px] text-muted">reset</span>
+          <IconButton icon="reset" label="reset" className="zip-key" onClick={() => { haptic('press'); reset(); }} disabled={disabled || pathLength === 0} />
+          <span className="text-[12px] lowercase tracking-wide text-muted">reset</span>
         </div>
         {onHint && (
           <div className="flex flex-col items-center gap-1">
-            <IconButton icon="hint" label="hint" onClick={onHint} disabled={disabled || hintDisabled} badge={hintBadge} />
-            <span className="text-[12px] text-muted">hint</span>
+            <IconButton icon="hint" label="hint" className="zip-key" onClick={() => { haptic('press'); onHint(); }} disabled={disabled || hintDisabled} badge={hintBadge} />
+            <span className="text-[12px] lowercase tracking-wide text-muted">hint</span>
           </div>
         )}
       </div>

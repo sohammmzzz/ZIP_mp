@@ -4,6 +4,7 @@ import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
+import { CanBuddy } from '@/components/brand/CanBuddy';
 import { Button } from '@/components/ui/Button';
 import { haptic } from '@/lib/haptics';
 import type { MatchRow, ProfileRow } from '@/lib/db/types';
@@ -169,19 +170,19 @@ export function InviteToaster() {
           <div className="rounded-[22px] border border-line/70 bg-surface p-4 shadow-lift">
             <div className="flex items-start gap-3">
               <m.span
-                className="text-[28px] leading-none"
+                className="-my-1 shrink-0"
                 aria-hidden
                 initial={false}
-                animate={reduce ? undefined : { rotate: [0, -14, 11, -6, 0] }}
+                animate={reduce ? undefined : { rotate: [0, -8, 6, -3, 0] }}
                 transition={{ duration: dur.gentle * 1.6, delay: 0.2 }}
               >
-                💌
+                <CanBuddy who="them" size={52} mood="love" facing="right" interactive={false} />
               </m.span>
               <div className="min-w-0 flex-1">
                 <p className="text-[16px] leading-snug text-ink">
-                  <span className="font-medium">{invite.from.displayName}</span> wants a race
+                  <span className="font-medium">{invite.from.displayName}</span> wants a race 💌
                 </p>
-                <p className="mt-0.5 text-[13px] text-muted">{settingsLine(invite)}</p>
+                <p className="mt-0.5 text-[13px] text-muted">your can is ringing · {settingsLine(invite)}</p>
                 {error && <p className="mt-1 text-[13px] text-you-ink">{error}</p>}
               </div>
             </div>

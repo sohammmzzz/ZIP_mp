@@ -1,44 +1,95 @@
 import Link from 'next/link';
-import { brand } from '@/config/brand';
 import { games } from '@/games/registry';
-import { LogoMark, Wordmark } from '@/components/brand/Logo';
+import { CanPair } from '@/components/brand/CanBuddy';
+import { Wordmark } from '@/components/brand/Logo';
 import { MiniBoard } from '@/components/brand/MiniBoard';
 import { ButtonLink } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
+import { AmbientBackground } from '@/components/shell/AmbientBackground';
 import { PageTransition } from '@/components/shell/PageTransition';
+import { Reveal } from '@/components/shell/Reveal';
 
 /** Landing (logged out). The proxy redirects signed-in players to /home. */
 export default function Landing() {
   const zip = games.find((g) => g.slug === 'path');
+  const zipName = zip?.displayName ?? 'Zip';
+
+  const beats = [
+    { tone: 'you', title: 'you hold one can.', body: 'make an account. it takes a username and ten seconds.' },
+    { tone: 'them', title: 'they hold the other.', body: 'send your person a link. one string, one person, any timezone.' },
+    {
+      tone: 'butter',
+      title: 'race, one line at a time.',
+      body: `${zipName}: draw one line through every square, numbers in order. fastest can takes the round.`,
+    },
+  ] as const;
+
   return (
-    <div className="paper flex min-h-screen-d flex-col pt-safe">
-      <PageTransition className="flex flex-1 flex-col px-6">
-        <div className="flex flex-1 flex-col items-center justify-center pt-10 text-center">
-          <LogoMark width={150} />
-          <Wordmark as="h1" className="mt-3 text-[52px] leading-none" />
-          <p className="mt-3 max-w-[26ch] text-[17px] leading-snug text-muted">{brand.tagline}</p>
-        </div>
-
-        <section aria-label="what it is" className="mx-auto mt-6 flex w-full max-w-[360px] items-center gap-4 rounded-[22px] border border-line/70 bg-surface/80 p-4 shadow-soft">
-          <MiniBoard width={96} className="shrink-0" />
-          <div className="text-left">
-            <p className="font-display font-soft text-[19px] text-ink">{zip?.displayName ?? 'Zip'}</p>
-            <p className="mt-0.5 text-[14px] leading-snug text-muted">
-              draw one line through every square, numbers in order. race your person from anywhere.
-            </p>
-          </div>
-        </section>
-
-        <div className="mt-8 flex flex-col gap-3" style={{ paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }}>
-          <ButtonLink href="/signup" size="lg" block>
-            get started
-          </ButtonLink>
-          <ButtonLink href="/login" size="lg" block variant="secondary">
-            I have an account
-          </ButtonLink>
-          <Link href="/games/path/solo" className="flex h-11 items-center justify-center text-[15px] text-muted tap underline decoration-line underline-offset-4">
-            or try a solo puzzle first
+    <div className="paper relative isolate flex min-h-screen-d flex-col overflow-hidden pt-safe">
+      <AmbientBackground variant="sky" />
+      <PageTransition className="relative z-[1] flex flex-1 flex-col px-6">
+        <Reveal index={0} className="flex h-14 items-center justify-between">
+          <Wordmark as="div" className="text-[24px] leading-none" />
+          <Link href="/login" className="-mr-3 flex h-11 items-center px-3 text-[15px] font-medium text-ink tap">
+            log in
           </Link>
-        </div>
+        </Reveal>
+
+        <Reveal index={1} kind="pop" className="entry-hero">
+          <CanPair width={340} tension={0.2} moodYou="happy" moodThem="idle" themStatus="online" interactive className="entry-hero-pair" />
+          <p className="entry-hint" aria-hidden>
+            psst, tug the string
+          </p>
+        </Reveal>
+
+        <Reveal index={2} className="text-center">
+          <h1 className="entry-headline">
+            two cans,
+            <br />
+            one string,
+            <br />
+            <em>any distance.</em>
+          </h1>
+          <p className="mx-auto mt-4 max-w-[30ch] text-[17px] leading-snug text-muted">
+            tiny puzzle races for two people who live a long way apart.
+          </p>
+        </Reveal>
+
+        <Reveal index={3} kind="unfurl" className="mt-10">
+          <ol className="entry-beats" aria-label="how it works">
+            {beats.map((b, i) => (
+              <li key={b.title} className="entry-beat" data-tone={b.tone}>
+                <span className="entry-beat-knot" aria-hidden>
+                  {i + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-display font-soft text-[20px] leading-tight text-ink">{b.title}</p>
+                  <p className="mt-1 text-[15px] leading-snug text-muted">{b.body}</p>
+                </div>
+                {i === 2 && <MiniBoard width={64} className="entry-beat-board shrink-0" />}
+              </li>
+            ))}
+          </ol>
+        </Reveal>
+
+        <Reveal index={4} className="mt-10">
+          {/* clear of the home indicator */}
+          <div className="flex flex-col gap-3" style={{ paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }}>
+            <ButtonLink href="/signup" size="lg" block>
+              make your can
+            </ButtonLink>
+            <ButtonLink href="/login" size="lg" block variant="secondary">
+              I already have one
+            </ButtonLink>
+            <Link
+              href="/games/path"
+              className="flex h-12 items-center justify-center gap-1.5 text-[15px] text-muted tap underline decoration-line underline-offset-4"
+            >
+              or just play solo for a bit
+              <Icon name="arrow-right" size={16} />
+            </Link>
+          </div>
+        </Reveal>
       </PageTransition>
     </div>
   );

@@ -1,8 +1,10 @@
 'use client';
 
-import { AnimatePresence, animate, m, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
+import { AnimatePresence, animate, m, useMotionValue, useTransform, useVelocity, type MotionValue } from 'motion/react';
 import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useCalm } from '@/components/providers/useCalm';
+import { haptic } from '@/lib/haptics';
 import { dur, ease, spring } from '@/styles/motion';
 import { cx } from './cx';
 
@@ -22,7 +24,9 @@ const noopSubscribe = () => () => {};
 const CLOSE_VELOCITY = 0.55; // px/ms
 
 /**
- * Bottom sheet (PLAN §2.0): drag handle, swipe down to close, spring.soft, page dims to 40%.
+ * Bottom sheet (PLAN §2.0): a grabber shaped like a little string (it goes taut as you pull),
+ * swipe down to close, springy drag + settle, page dims to 40%. Honours the in-app reduced-motion
+ * override as well as the OS setting (fades only).
  * Drag is implemented with pointer events + a motion value so it works with LazyMotion(domAnimation).
  */
 export function Sheet({ open, onClose, title, description, children, dismissible = true, className }: SheetProps) {
@@ -47,7 +51,7 @@ export function Sheet({ open, onClose, title, description, children, dismissible
 }
 
 function SheetPanel({ onClose, title, description, children, dismissible, className }: Omit<SheetProps, 'open'>) {
-  const reduce = useReducedMotion();
+  const reduce = useCalm();
   const panelRef = useRef<HTMLDivElement>(null);
   const dragY = useMotionValue(0);
   const backdropOpacity = useTransform(dragY, [0, 320], [1, 0.25]);
@@ -100,9 +104,11 @@ function SheetPanel({ onClose, title, description, children, dismissible, classN
     drag.current = null;
     const dy = dragY.get();
     if (dy > CLOSE_DISTANCE || d.v > CLOSE_VELOCITY) {
+      haptic('press');
       onClose();
     } else {
-      animate(dragY, 0, spring.soft);
+      // springy settle, carrying the release velocity (px/ms → px/s)
+      animate(dragY, 0, reduce ? { duration: dur.base } : { ...spring.string, stiffness: 260, damping: 20, velocity: d.v * 1000 });
     }
   };
 
@@ -123,8 +129,8 @@ function SheetPanel({ onClose, title, description, children, dismissible, classN
         className="relative w-full max-w-[480px]"
         initial={reduce ? { opacity: 0 } : { y: '100%' }}
         animate={reduce ? { opacity: 1 } : { y: 0 }}
-        exit={reduce ? { opacity: 0 } : { y: '100%', transition: { duration: dur.base, ease: ease.exit } }}
-        transition={reduce ? { duration: dur.base } : spring.soft}
+        exit={reduce ? { opacity: 0 } : { y: '100%', transition: { duration: dur.base + 0.04, ease: ease.exit } }}
+        transition={reduce ? { duration: dur.base } : spring.sheet}
       >
         <m.div
           ref={panelRef}
@@ -144,13 +150,13 @@ function SheetPanel({ onClose, title, description, children, dismissible, classN
             className,
           )}
         >
-          <div data-sheet-handle className="flex shrink-0 cursor-grab touch-none justify-center pb-1 pt-3 active:cursor-grabbing">
-            <span className="h-1.5 w-10 rounded-full bg-line" />
+          <div data-sheet-handle className="flex h-7 shrink-0 cursor-grab touch-none items-center justify-center pt-2 active:cursor-grabbing">
+            <Grabber dragY={dragY} calm={!!reduce} />
           </div>
           {(title || description) && (
             <div data-sheet-handle className="shrink-0 touch-none px-6 pb-2 pt-2">
               {title && (
-                <h2 id={titleId} className="text-[22px] leading-tight font-medium text-ink">
+                <h2 id={titleId} className="text-[24px] leading-tight text-ink">
                   {title}
                 </h2>
               )}
@@ -171,5 +177,26 @@ function SheetPanel({ onClose, title, description, children, dismissible, classN
         </m.div>
       </m.div>
     </div>
+  );
+}
+
+/**
+ * The grabber: a short latte string with two tiny knots. At rest it sags in a soft wave; pulled
+ * down it goes taut; it wobbles a little while moving. Driven by the drag motion value.
+ */
+function Grabber({ dragY, calm }: { dragY: MotionValue<number>; calm: boolean }) {
+  const vel = useVelocity(dragY);
+  const d = useTransform([dragY, vel], ([y, v]: number[]) => {
+    const pull = Math.min(1, Math.max(0, y) / 90); // 0 rest → 1 taut
+    const wob = calm ? 0 : Math.max(-2, Math.min(2, v / 900));
+    const sag = (1 - pull) * 3 + wob;
+    return `M3 5 C 12 ${5 + sag}, 20 ${5 - sag * 0.6}, 26 5 S 40 ${5 + sag}, 49 5`;
+  });
+  return (
+    <svg width="52" height="10" viewBox="0 0 52 10" aria-hidden className="overflow-visible text-latte">
+      <m.path d={d} fill="none" stroke="currentColor" strokeOpacity={0.7} strokeWidth={2.2} strokeLinecap="round" />
+      <circle cx="3" cy="5" r="2.2" className="fill-latte" />
+      <circle cx="49" cy="5" r="2.2" className="fill-latte" />
+    </svg>
   );
 }

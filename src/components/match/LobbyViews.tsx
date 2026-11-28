@@ -3,6 +3,8 @@
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { CanBuddy } from '@/components/brand/CanBuddy';
+import { AmbientBackground } from '@/components/shell/AmbientBackground';
 import { ThumbZone } from '@/components/shell/Screen';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { haptic } from '@/lib/haptics';
@@ -93,15 +95,17 @@ export function InviteView({ snap, info }: ViewProps) {
   };
 
   const envelope = (
-    <m.div
-      className="text-[56px] leading-none"
-      aria-hidden
-      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10, rotate: 0 }}
-      animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, rotate: [0, -10, 8, -4, 0] }}
-      transition={{ duration: dur.gentle * 2, ease: ease.enter }}
-    >
-      💌
-    </m.div>
+    <div className="relative flex items-end gap-1" aria-hidden>
+      <CanBuddy who={info.role === 'invitee' ? 'them' : 'you'} size={88} mood={info.role === 'invitee' ? 'love' : 'thinking'} facing="right" />
+      <m.span
+        className="mb-8 text-[40px] leading-none"
+        initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10, rotate: 0 }}
+        animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, rotate: [0, -10, 8, -4, 0] }}
+        transition={{ duration: dur.gentle * 2, ease: ease.enter }}
+      >
+        💌
+      </m.span>
+    </div>
   );
 
   if (info.role === 'invitee') {
@@ -111,7 +115,7 @@ export function InviteView({ snap, info }: ViewProps) {
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
           {envelope}
           <h1 className="font-display font-soft text-[28px] leading-tight text-ink">
-            {partner.displayName} wants a race
+            {partner.displayName} wants a race 💌
           </h1>
           <p className="text-[15px] text-muted">{settingsLine(snap.match)}</p>
           <p className="text-[13px] text-faint">invite expires in {left}</p>
@@ -192,22 +196,27 @@ export function LobbyView({ snap, channel }: ViewProps) {
   };
 
   return (
-    <div className="flex min-h-screen-d flex-col">
+    <div className="relative flex min-h-screen-d flex-col overflow-hidden">
+      <AmbientBackground variant="thread" />
       <MatchHeader snap={snap} title={settingsLine(m0)} scores={false} />
-      <div className="flex flex-1 flex-col items-center justify-center gap-8 px-6">
-        <h1 className="text-center font-display font-soft text-[28px] leading-tight text-ink">ready when you are</h1>
+      <div className="relative flex flex-1 flex-col items-center justify-center gap-8 px-6">
+        <h1 className="text-center font-display font-soft text-[28px] leading-tight text-ink">
+          {m0.ready.me && m0.ready.partner ? 'strings taut. here we go.' : 'ready when you are'}
+        </h1>
         <div className="flex w-full items-start justify-around">
           <PlayerChip emoji={snap.me.emoji} name="you" who="you" ready={m0.ready.me} status="online" />
-          <svg viewBox="0 0 80 20" className="mt-6 w-20 text-faint" aria-hidden>
+          <svg viewBox="0 0 80 20" className="mt-10 w-20 text-latte" aria-hidden>
             <m.path
-              d="M2 10 C 25 2, 55 18, 78 10"
+              initial={{ pathLength: reduce ? 1 : 0, d: 'M2 10 C 25 2, 55 18, 78 10' }}
+              animate={{
+                pathLength: 1,
+                d: m0.ready.me && m0.ready.partner ? 'M2 10 C 25 10, 55 10, 78 10' : m0.ready.me || m0.ready.partner ? 'M2 10 C 25 14, 55 14, 78 10' : 'M2 10 C 25 2, 55 18, 78 10',
+              }}
               fill="none"
               stroke="currentColor"
               strokeWidth={2}
               strokeLinecap="round"
-              strokeDasharray={m0.ready.me && m0.ready.partner ? undefined : '3 5'}
-              initial={{ pathLength: reduce ? 1 : 0 }}
-              animate={{ pathLength: 1 }}
+              strokeOpacity={m0.ready.me && m0.ready.partner ? 1 : 0.6}
               transition={{ duration: 0.9, ease: ease.standard }}
             />
           </svg>

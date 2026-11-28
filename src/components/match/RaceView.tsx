@@ -18,7 +18,7 @@ import { matchKeys, useMatchStore } from '@/games/path/match/matchStore';
 import type { MatchChannelApi } from '@/games/path/match/useMatchChannel';
 import type { MatchSnapshot, RoundView } from '@/games/path/match/types';
 import { dur, ease, spring } from '@/styles/motion';
-import { PartnerProgress, PokeBar, WaitingDots } from './bits';
+import { FootTapCan, PartnerProgress, PokeBar, WaitingDots } from './bits';
 import { MatchHeader, roundTitle } from './MatchHeader';
 
 interface Props {
@@ -368,15 +368,18 @@ function WaitingPanel({ snap, round, info, channel }: { snap: MatchSnapshot; rou
   return (
     <ThumbZone className="items-center">
       <m.div
-        className="flex flex-col items-center gap-1 text-center"
+        className="flex items-center gap-3"
         initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={reduce ? { duration: dur.base } : spring.soft}
       >
-        <p className={cx('text-[18px]', me?.status === 'finished' ? 'text-you-ink' : 'text-ink')}>{line}</p>
-        <p className="text-[14px] text-muted">
-          waiting for {name} <WaitingDots /> <span className="text-faint">(no pressure)</span>
-        </p>
+        <FootTapCan size={52} mood={me?.status === 'finished' ? 'happy' : me?.status === 'gave_up' ? 'love' : 'sad'} />
+        <div className="flex flex-col gap-0.5 text-left">
+          <p className={cx('text-[18px] leading-snug', me?.status === 'finished' ? 'text-you-ink' : 'text-ink')}>{line}</p>
+          <p className="text-[14px] text-muted">
+            waiting for {name} <WaitingDots /> <span className="text-faint">(no pressure)</span>
+          </p>
+        </div>
       </m.div>
       <PokeBar onPoke={channel.sendPoke} />
     </ThumbZone>
