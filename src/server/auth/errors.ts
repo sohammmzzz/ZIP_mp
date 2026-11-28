@@ -1,5 +1,6 @@
 import 'server-only';
 import { NextResponse } from 'next/server';
+import { unstable_rethrow } from 'next/navigation';
 import { ZodError } from 'zod';
 import { firstIssue } from '@/lib/auth/schemas';
 import { mapRpcError, rpcErrorCode } from '@/lib/db/rpc-errors';
@@ -22,6 +23,8 @@ export function jsonError(status: number, error: string, code?: string) {
 
 /** Convert anything thrown in a route handler into a JSON error response. */
 export function errorResponse(err: unknown) {
+  // Let Next.js internal control-flow errors (dynamic bailout, redirect, notFound) propagate.
+  unstable_rethrow(err);
   if (err instanceof ApiError) return jsonError(err.status, err.message, err.code);
   if (err instanceof ZodError) return jsonError(400, firstIssue(err), 'invalid_input');
   if (rpcErrorCode(err)) {
