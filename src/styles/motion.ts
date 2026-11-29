@@ -79,10 +79,15 @@ export function stagger(i: number, a = 0, step = STAGGER_STEP, max = 0.6): numbe
   return Math.min(max, Math.abs(i - a) * step);
 }
 
-/** Path drawing (§3.3 #1, #4). */
+/**
+ * Path drawing (§3.3 #1, #4). The segment tweens only apply to non-drag changes (keyboard, hints,
+ * taps, undo); while a finger is down the head is drawn at the finger with no tween.
+ */
 export const pathTiming = {
   segmentMs: 90,
   backtrackMs: 120,
+  /** On release, the head springs back from the finger to the end cell's centre. */
+  settleMs: 110,
 } as const;
 
 /** Celebration cap (§3.2 calm limits). */

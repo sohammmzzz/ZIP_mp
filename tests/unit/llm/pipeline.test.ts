@@ -43,7 +43,7 @@ describe('generateLevels', () => {
     expect(attempts[1].level_id).toBe('lvl-1');
     expect(groq.calls[1].messages.at(-1)?.content).toMatch(/validator rejected/);
     const lvl = res.levels[0];
-    expect(lvl).toMatchObject({ provider: 'groq', model: 'groq-fake', prompt_version: 'v1', gen_mode: 'guided', attempts: 2, total_tokens: 300, id: 'lvl-1' });
+    expect(lvl).toMatchObject({ provider: 'groq', model: 'groq-fake', prompt_version: 'v1.1', gen_mode: 'guided', attempts: 2, total_tokens: 300, id: 'lvl-1' });
     expect(res.tokens).toBe(300);
   });
 

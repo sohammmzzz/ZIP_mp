@@ -1,7 +1,10 @@
 import type { Puzzle } from '../../../src/games/path/engine';
 import { neighbors, wallKey } from '../../../src/games/path/engine';
 
-/** Brute-force enumerator: only the rules themselves (adjacency, walls, no revisit, checkpoint order). */
+/**
+ * Brute-force enumerator: only the rules themselves (adjacency, walls, no revisit, checkpoint order,
+ * cover every cell). Free end: the path may continue past the last checkpoint.
+ */
 export function bruteCount(p: Puzzle, cap = 1_000_000): number {
   const N = p.size * p.size;
   const ws = new Set(p.walls.map((w) => wallKey(w[0], w[1])));
@@ -13,7 +16,7 @@ export function bruteCount(p: Puzzle, cap = 1_000_000): number {
   const go = (cur: number, depth: number, k: number) => {
     if (count >= cap) return;
     if (depth === N) {
-      if (k === K && cur === p.checkpoints[K - 1]) count++;
+      if (k === K) count++;
       return;
     }
     for (const v of neighbors(p.size, cur)) {

@@ -7,18 +7,29 @@
  * The path is the string between the two cans: a soft cord in the player's colour with a twisted
  * fibre texture and a glint. On completion it tightens (a pulse runs along it) and a heart knot ties.
  *
- * Performance (PLAN §3.6): static layers are memoised and never re-render while drawing; the thread's
- * `d`, its gradient and the needle are written imperatively in a rAF loop (segment grow 90ms,
- * backtrack shrink 120ms). React re-renders once per *step*, never per pointer move.
+ * Performance (PLAN §3.6):
+ *  - Static layers are memoised and never re-render while drawing. React re-renders once per *step*.
+ *  - The thread is written imperatively, never through React props. While a finger is down its head
+ *    is drawn AT the finger (a rubber band along the legal axis, see ./thread.ts), synchronously in
+ *    the pointer handler, so there is no tween or React render between finger and line. Keyboard,
+ *    hints, taps and undo keep the eased segment tween (pathTiming).
+ *  - The thread is split into a long *body* (rewritten once per step) and a short *tail* (the last
+ *    one or two segments, rewritten per frame), so a frame only invalidates the paint of a few
+ *    cells rather than the whole board. Translucent layers use group opacity so body + tail overlap
+ *    without seams.
+ *  - The board's drop shadow is a static box-shadow behind the SVG, not a CSS `filter` on it (a
+ *    filter re-blurs the whole board on every repaint, which is a classic mobile jank source).
  */
-import { AnimatePresence, m, useReducedMotion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Puzzle } from '@/games/path/engine';
 import { KNOT_PATH } from '@/components/brand/Can';
 import { cx } from '@/components/ui/cx';
+import { useCalm } from '@/components/providers/useCalm';
 import { pathTiming } from '@/styles/motion';
 import type { BlockReason, BoardController } from '../hooks/useBoardState';
 import { usePathInput, type BoardGeometry } from '../hooks/usePathInput';
+import { buildD, rubberHead, type Axis, type Pt } from './thread';
 
 const CELL = 100;
 const EMPTY: readonly number[] = [];
@@ -101,14 +112,19 @@ const WallLayer = memo(function WallLayer({ puzzle }: { puzzle: Puzzle }) {
   );
 });
 
+/** One tinted cell; memoised so a step only mounts the new rect instead of re-rendering all of them. */
+const TintCell = memo(function TintCell({ c, size }: { c: number; size: number }) {
+  const x = (c % size) * CELL;
+  const y = Math.floor(c / size) * CELL;
+  return <rect className="cell-tint" x={x + 5} y={y + 5} width={CELL - 10} height={CELL - 10} rx={16} />;
+});
+
 const TintLayer = memo(function TintLayer({ size, path, color }: { size: number; path: readonly number[]; color: string }) {
   return (
     <g fill={color}>
-      {path.map((c) => {
-        const x = (c % size) * CELL;
-        const y = Math.floor(c / size) * CELL;
-        return <rect key={c} className="cell-tint" x={x + 5} y={y + 5} width={CELL - 10} height={CELL - 10} rx={16} />;
-      })}
+      {path.map((c) => (
+        <TintCell key={c} c={c} size={size} />
+      ))}
     </g>
   );
 });
@@ -137,7 +153,7 @@ const Checkpoint = memo(function Checkpoint({
   ink: string;
   haloKey: number;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useCalm();
   return (
     <g transform={`translate(${x} ${y})`} className={cx('zip-cp', reached && 'is-reached')}>
       {isNext && pulse && !reduce && <circle className="zip-next-ring" r={30} fill="none" stroke={color} strokeWidth={5} />}
@@ -186,7 +202,8 @@ const Checkpoint = memo(function Checkpoint({
   );
 });
 
-function CheckpointLayer({
+/** Memoised: its props only change when a checkpoint is reached, not on every step. */
+const CheckpointLayer = memo(function CheckpointLayer({
   puzzle,
   reached,
   color,
@@ -225,19 +242,22 @@ function CheckpointLayer({
       })}
     </g>
   );
-}
+});
 
 /* ───────────────────────────── thread (imperative) ───────────────────────────── */
 
-function buildD(pts: Array<{ x: number; y: number }>) {
-  if (pts.length === 0) return '';
-  let d = `M${pts[0].x} ${pts[0].y}`;
-  if (pts.length === 1) return d + `L${pts[0].x + 0.01} ${pts[0].y}`;
-  for (let i = 1; i < pts.length; i++) d += `L${pts[i].x} ${pts[i].y}`;
-  return d;
-}
-
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t) * (1 - t);
+const lerp = (a: Pt, b: Pt, k: number): Pt => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+
+/** Non-drag animations of the thread's last segment. `path` is the path they belong to. */
+type ThreadAnim =
+  | { kind: 'grow'; path: readonly number[]; t0: number; dur: number }
+  | { kind: 'shrink'; path: readonly number[]; from: Pt; t0: number; dur: number }
+  /** After a drag: the head springs back from the finger to the end cell's centre. */
+  | { kind: 'settle'; path: readonly number[]; from: Pt; retract: boolean; t0: number; dur: number };
+
+type Layer = 'halo' | 'main' | 'fibre' | 'sheen';
+const LAYERS: readonly Layer[] = ['halo', 'main', 'fibre', 'sheen'];
 
 /* ───────────────────────────── board ───────────────────────────── */
 
@@ -265,76 +285,225 @@ export function Board({
     return path.filter((c) => set.has(c)).length;
   }, [controller, path, puzzle.checkpoints]);
   const completed = celebrate ?? controller?.completed ?? false;
-  const reduce = useReducedMotion();
+  const reduce = useCalm();
   const uid = useId().replace(/:/g, '');
   const gradId = `thread-${uid}`;
   const fibreId = `fibre-${uid}`;
 
   const svgRef = useRef<SVGSVGElement>(null);
-  const haloRef = useRef<SVGPathElement>(null);
-  const mainRef = useRef<SVGPathElement>(null);
-  const sheenRef = useRef<SVGPathElement>(null);
-  const fibreRef = useRef<SVGPathElement>(null);
+  /** [body, tail] path elements per layer. */
+  const els = useRef<Record<Layer, [SVGPathElement | null, SVGPathElement | null]>>({
+    halo: [null, null],
+    main: [null, null],
+    fibre: [null, null],
+    sheen: [null, null],
+  });
   const zingRef = useRef<SVGPathElement>(null);
   const headRef = useRef<SVGGElement>(null);
   const gradRef = useRef<SVGLinearGradientElement>(null);
-  const prevPath = useRef<readonly number[]>([]);
   const raf = useRef<number>(0);
 
-  /* thread drawing: animate only the last segment */
-  const draw = useCallback((pts: Array<{ x: number; y: number }>) => {
-    const d = buildD(pts);
-    haloRef.current?.setAttribute('d', d);
-    mainRef.current?.setAttribute('d', d);
-    sheenRef.current?.setAttribute('d', d);
-    fibreRef.current?.setAttribute('d', d);
-    zingRef.current?.setAttribute('d', d);
-    const head = pts[pts.length - 1];
-    const g = gradRef.current;
-    if (head && g) {
-      const first = pts[0];
-      g.setAttribute('x1', String(first.x));
-      g.setAttribute('y1', String(first.y));
-      // keep a non-zero vector so the gradient renders for a single dot
-      g.setAttribute('x2', String(head.x + (head.x === first.x && head.y === first.y ? 1 : 0)));
-      g.setAttribute('y2', String(head.y));
+  /* ── thread state (refs only: none of this re-renders React) ── */
+  const ctlRef = useRef(controller);
+  const calmRef = useRef(reduce);
+  const pathRef = useRef<readonly number[]>(path);
+  /** Last path prop the layout effect handled (for grow / shrink detection). */
+  const prevPath = useRef<readonly number[]>([]);
+  /** Last path the painter actually drew (a drag paints steps before React renders them). */
+  const painted = useRef<readonly number[] | null>(null);
+  /** Finger in viewBox units while dragging. */
+  const follow = useRef<Pt | null>(null);
+  const axis = useRef<Axis | null>(null);
+  const anim = useRef<ThreadAnim | null>(null);
+  /** What the last frame drew, to skip redundant DOM writes. */
+  const drawn = useRef({ bodyPath: null as readonly number[] | null, bodyLen: -1, size: 0, zingPath: null as readonly number[] | null, tail: '', head: '', grad: '' });
+  const lastTail = useRef<{ head: Pt; retract: boolean } | null>(null);
+  const centres = useRef<{ path: readonly number[] | null; size: number; pts: Pt[] }>({ path: null, size: 0, pts: [] });
+
+  const ptsOf = useCallback((p: readonly number[]) => {
+    const c = centres.current;
+    if (c.path !== p || c.size !== size) {
+      c.path = p;
+      c.size = size;
+      c.pts = p.map((i) => center(size, i));
     }
-    if (headRef.current) {
-      if (head) {
-        headRef.current.setAttribute('transform', `translate(${head.x} ${head.y})`);
-        headRef.current.style.opacity = '1';
-      } else headRef.current.style.opacity = '0';
-    }
-  }, []);
+    return c.pts;
+  }, [size]);
+
+  /** Draw one frame. Returns true while an animation still needs frames. */
+  const paint = useCallback(
+    (now: number): boolean => {
+      const ctl = ctlRef.current;
+      const a = anim.current;
+      const dragging = !!follow.current && !!ctl;
+      const path = dragging ? ctl!.getPath() : a?.kind === 'settle' ? a.path : pathRef.current;
+      painted.current = path;
+      const n = path.length;
+      const pts = ptsOf(path);
+      const w = drawn.current;
+      let bodyLen = n;
+      let tail: Pt[] | null = null;
+      let head: Pt | null = n ? pts[n - 1] : null;
+      let more = false;
+      lastTail.current = null;
+
+      if (n > 0 && dragging) {
+        // `check(-1)` answers 'locked' before anything else when the board is locked or solved
+        // (the snapshot's `locked` can be one render stale right after the final step).
+        const probe = ctl!.check(-1);
+        const live = probe.ok || probe.reason !== 'locked';
+        if (live) {
+          const r = rubberHead({
+            size,
+            cell: CELL,
+            path,
+            pointer: follow.current!,
+            axis: axis.current,
+            canExtend: (c) => ctl!.check(c).ok,
+            canRetract: true,
+          });
+          axis.current = r.axis;
+          const E = pts[n - 1];
+          head = r.head;
+          if (r.mode === 'retract') {
+            bodyLen = n - 1;
+            tail = [pts[n - 2], head];
+          } else if (head.x !== E.x || head.y !== E.y) tail = [E, head];
+          if (tail) lastTail.current = { head, retract: r.mode === 'retract' };
+        }
+      } else if (n > 0 && a && a.path === path) {
+        const t = Math.min(1, (now - a.t0) / a.dur);
+        const k = easeOut(t);
+        const E = pts[n - 1];
+        if (t < 1) {
+          more = true;
+          if (a.kind === 'grow' && n >= 2) {
+            bodyLen = n - 1;
+            head = lerp(pts[n - 2], E, k);
+            tail = [pts[n - 2], head];
+          } else if (a.kind === 'shrink') {
+            head = lerp(a.from, E, k);
+            tail = [E, head];
+          } else if (a.kind === 'settle') {
+            head = lerp(a.from, E, k);
+            if (a.retract && n >= 2) {
+              bodyLen = n - 1;
+              tail = [pts[n - 2], head];
+            } else tail = [E, head];
+          }
+        } else anim.current = null;
+      } else if (a) anim.current = null;
+
+      // Body: only rewritten when the step / mode changes (one big invalidation per step, not per frame).
+      if (w.bodyPath !== path || w.bodyLen !== bodyLen || w.size !== size) {
+        const bodyPts = bodyLen >= 2 ? pts.slice(0, bodyLen) : tail ? [] : pts.slice(0, bodyLen);
+        const d = buildD(bodyPts);
+        for (const l of LAYERS) els.current[l][0]?.setAttribute('d', d);
+        w.bodyPath = path;
+        w.bodyLen = bodyLen;
+        w.size = size;
+      }
+      if (w.zingPath !== path || w.size !== size) {
+        zingRef.current?.setAttribute('d', buildD(pts));
+        w.zingPath = path;
+      }
+      // Tail: the last one or two segments, rewritten per frame (small paint invalidation).
+      const td = tail ? buildD(tail) : '';
+      if (td !== w.tail) {
+        for (const l of LAYERS) els.current[l][1]?.setAttribute('d', td);
+        w.tail = td;
+      }
+      // Gradient runs from the first cell to the body/tail joint, so the joint is fully opaque and
+      // the two overlapping round caps don't show a seam. Beyond the joint the gradient pads (opaque).
+      const g = gradRef.current;
+      if (g && n > 0) {
+        const first = pts[0];
+        const joint = pts[Math.max(0, bodyLen - 1)];
+        const gk = `${first.x},${first.y},${joint.x},${joint.y}`;
+        if (gk !== w.grad) {
+          g.setAttribute('x1', String(first.x));
+          g.setAttribute('y1', String(first.y));
+          // keep a non-zero vector so the gradient renders for a single dot
+          g.setAttribute('x2', String(joint.x + (joint.x === first.x && joint.y === first.y ? 1 : 0)));
+          g.setAttribute('y2', String(joint.y));
+          w.grad = gk;
+        }
+      }
+      const hEl = headRef.current;
+      if (hEl) {
+        const hk = head ? `translate(${head.x} ${head.y})` : '';
+        if (hk !== w.head) {
+          if (head) {
+            hEl.setAttribute('transform', hk);
+            hEl.style.opacity = '1';
+          } else hEl.style.opacity = '0';
+          w.head = hk;
+        }
+      }
+      return more;
+    },
+    [ptsOf, size],
+  );
+
+  const run = useCallback(() => {
+    cancelAnimationFrame(raf.current);
+    if (!paint(performance.now())) return;
+    const tick = (now: number) => {
+      if (paint(now)) raf.current = requestAnimationFrame(tick);
+    };
+    raf.current = requestAnimationFrame(tick);
+  }, [paint]);
+
+  /** Fed by usePathInput, synchronously inside the pointer handler: no React render in between. */
+  const onPointer = useCallback(
+    (pt: Pt | null) => {
+      if (pt) {
+        follow.current = pt;
+        anim.current = null;
+        run();
+        return;
+      }
+      if (!follow.current) return;
+      const last = lastTail.current;
+      const from = painted.current;
+      follow.current = null;
+      axis.current = null;
+      if (last && from && !calmRef.current) {
+        anim.current = { kind: 'settle', path: from, from: last.head, retract: last.retract, t0: performance.now(), dur: pathTiming.settleMs };
+      }
+      run();
+    },
+    [run],
+  );
+
+  useLayoutEffect(() => {
+    ctlRef.current = controller;
+    calmRef.current = reduce;
+  });
 
   useLayoutEffect(() => {
     const prev = prevPath.current;
     const next = path;
     prevPath.current = next;
-    cancelAnimationFrame(raf.current);
-    const pts = next.map((c) => center(size, c));
-    const grew = next.length === prev.length + 1 && prev.every((c, i) => next[i] === c);
-    const shrank = next.length === prev.length - 1 && next.every((c, i) => prev[i] === c);
-    if (reduce || (!grew && !shrank) || pts.length < 1 || (grew && next.length === 1)) {
-      draw(pts);
+    pathRef.current = next;
+    // A drag already painted this path before React rendered it (and maybe started its settle):
+    // never replay a tween for it, just keep going.
+    if (next === painted.current && centres.current.size === size) {
+      run();
       return;
     }
-    const base = grew ? pts.slice(0, -1) : pts;
-    const from = grew ? pts[pts.length - 2] : center(size, prev[prev.length - 1]);
-    const to = grew ? pts[pts.length - 1] : pts[pts.length - 1];
-    const dur = grew ? pathTiming.segmentMs : pathTiming.backtrackMs;
-    const t0 = performance.now();
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - t0) / dur);
-      const k = easeOut(t);
-      const p = { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
-      draw([...base, p]);
-      if (t < 1) raf.current = requestAnimationFrame(tick);
-      else draw(pts);
-    };
-    raf.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf.current);
-  }, [path, size, reduce, draw]);
+    anim.current = null;
+    const grew = next.length === prev.length + 1 && prev.every((c, i) => next[i] === c);
+    const shrank = next.length === prev.length - 1 && next.every((c, i) => prev[i] === c);
+    if (!follow.current && !reduce && next.length >= 1 && !(grew && next.length === 1)) {
+      const t0 = performance.now();
+      if (grew) anim.current = { kind: 'grow', path: next, t0, dur: pathTiming.segmentMs };
+      else if (shrank) anim.current = { kind: 'shrink', path: next, from: center(size, prev[prev.length - 1]), t0, dur: pathTiming.backtrackMs };
+    }
+    run();
+  }, [path, size, reduce, run]);
+
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
 
   /* blocked feedback: shake the target cell, flash the wall */
   const [nudge, setNudge] = useState<{ cell: number; key: number } | null>(null);
@@ -382,7 +551,16 @@ export function Board({
     controller,
     disabled: disabled || !controller,
     onBlocked,
+    onPointer,
   });
+  // Stable ref callbacks (a fresh closure per render would detach/re-attach every path on every step).
+  const refs = useMemo(() => {
+    const r = {} as Record<Layer, [(el: SVGPathElement | null) => void, (el: SVGPathElement | null) => void]>;
+    for (const l of LAYERS) r[l] = [(el) => void (els.current[l][0] = el), (el) => void (els.current[l][1] = el)];
+    return r;
+  }, []);
+  const threadRef = (l: Layer, i: 0 | 1) => refs[l][i];
+  const total = S + PAD * 2;
 
   const interactive = !!controller && !disabled && !completed;
   const end = path.length ? center(size, path[path.length - 1]) : null;
@@ -390,11 +568,20 @@ export function Board({
 
   return (
     <div className={cx('relative w-full', className)}>
+      {/* the tray's soft lift: a static box-shadow behind the svg (cheap), sized to the tray rect */}
+      <div
+        aria-hidden
+        className={cx('zip-board-shadow', faded && 'is-faded')}
+        style={{
+          inset: `${((PAD / 2) / total) * 100}%`,
+          borderRadius: `${(28 / (S + PAD)) * 100}%`,
+        }}
+      />
       <svg
         ref={svgRef}
-        viewBox={`${-PAD} ${-PAD} ${S + PAD * 2} ${S + PAD * 2}`}
+        viewBox={`${-PAD} ${-PAD} ${total} ${total}`}
         className={cx(
-          'board-surface zip-board block aspect-square w-full outline-none transition-[opacity,filter] duration-300',
+          'board-surface zip-board relative block aspect-square w-full outline-none transition-[opacity,filter] duration-300',
           interactive ? 'cursor-pointer' : 'cursor-default',
           faded && 'is-faded opacity-55 saturate-50',
         )}
@@ -447,11 +634,25 @@ export function Board({
             transition: 'transform 300ms var(--ease-standard)',
           }}
         >
-          <path ref={haloRef} stroke={color} strokeOpacity={0.14} strokeWidth={48} />
-          <path ref={mainRef} className={cx('zip-thread-main', completed && !reduce && 'thread-tighten')} stroke={`url(#${gradId})`} strokeWidth={28} />
-          <path ref={fibreRef} stroke={`url(#${fibreId})`} strokeOpacity={0.3} strokeWidth={22} />
+          {/* each layer = body (long, per step) + tail (short, per frame); translucency is on the
+              group so the overlapping caps where they meet don't double up */}
+          <g opacity={0.14} stroke={color} strokeWidth={48}>
+            <path ref={threadRef('halo', 0)} />
+            <path ref={threadRef('halo', 1)} />
+          </g>
+          <g className={cx('zip-thread-main', completed && !reduce && 'thread-tighten')} stroke={`url(#${gradId})`} strokeWidth={28}>
+            <path ref={threadRef('main', 0)} />
+            <path ref={threadRef('main', 1)} />
+          </g>
+          <g opacity={0.3} stroke={`url(#${fibreId})`} strokeWidth={22}>
+            <path ref={threadRef('fibre', 0)} />
+            <path ref={threadRef('fibre', 1)} />
+          </g>
           {/* glint along the upper edge of the cord */}
-          <path ref={sheenRef} stroke="var(--surface)" strokeOpacity={0.42} strokeWidth={4} transform="translate(-3 -6)" />
+          <g opacity={0.42} stroke="var(--surface)" strokeWidth={4} transform="translate(-3 -6)">
+            <path ref={threadRef('sheen', 0)} />
+            <path ref={threadRef('sheen', 1)} />
+          </g>
           {/* completion: a pulse runs along the string as it pulls taut */}
           <path
             ref={zingRef}

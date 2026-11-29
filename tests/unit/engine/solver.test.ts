@@ -37,11 +37,25 @@ describe('countSolutions', () => {
     expect(isUnique(p)).toBe(true);
   });
 
-  it('rejects bad end parity immediately', () => {
-    // 4x4: start colour 0, 16 cells -> end must be colour 1; cell 5 is colour 0.
-    const r = countSolutions({ size: 4, checkpoints: [0, 5], walls: [] }, 2);
-    expect(r.count).toBe(0);
-    expect(r.nodes).toBe(0);
+  it('free end: the path may continue past the last checkpoint', () => {
+    // 3x3, checkpoints 0 then 2: 0,1,2 then 5,4,3,6,7,8 (ends past checkpoint 2) is a solution.
+    const r = countSolutions({ size: 3, checkpoints: [0, 2], walls: [] }, 10);
+    expect(r.count).toBeGreaterThan(0);
+    expect(r.exhausted).toBe(false);
+    expect(r.first?.length).toBe(9);
+  });
+
+  it('unsolvable when the start is on the minority colour (odd grid)', () => {
+    // 5x5: 13 cells of colour 0, 12 of colour 1; a 25-cell path must start on colour 0. Cell 1 is colour 1.
+    expect(countSolutions({ size: 5, checkpoints: [1, 0], walls: [] }, 2).count).toBe(0);
+  });
+
+  it('prefix: counts only completions of the given line', () => {
+    const p = { size: 3, checkpoints: [0, 8], walls: [] as [number, number][] };
+    const r = countSolutions(p, 10, undefined, { prefix: [0, 1, 2, 5] });
+    expect(r.count).toBeGreaterThan(0);
+    for (const s of [r.first, r.second]) if (s) expect(s.slice(0, 4)).toEqual([0, 1, 2, 5]);
+    expect(countSolutions(p, 2, undefined, { prefix: [0, 4] }).count).toBe(0); // illegal prefix
   });
 
   it('returns 0 for invalid puzzles', () => {

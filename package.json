@@ -10,6 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "levels:seed": "tsx scripts/seed-levels.ts",
+    "levels:audit": "tsx scripts/audit-levels.ts",
     "llm:probe": "tsx scripts/llm-probe.ts",
     "admin:create": "tsx scripts/create-admin.ts",
     "db:migrate": "tsx scripts/db-migrate.ts"

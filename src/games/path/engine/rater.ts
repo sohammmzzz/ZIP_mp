@@ -6,7 +6,8 @@ import { countSolutions } from './solver';
  * Difficulty rater.
  *
  * 1. `logicPass` — a "human-style" deduction over edges (each edge is unknown / in / out):
- *    - degree: start & end cells need exactly 1 path edge, every other cell exactly 2. A cell whose
+ *    - degree: the start cell needs exactly 1 path edge; the end is free (any cell after the last
+ *      checkpoint) and is only fixed once deduced (a cell with one possible edge); others need 2. A cell whose
  *      in-edges already meet its degree closes its other edges; a cell whose in + unknown edges equal
  *      its degree must use all of them (this covers "a cell with only 2 open sides uses both" and
  *      corridors forced by walls, which chain through repeated propagation);
@@ -43,7 +44,6 @@ export function logicPass(puzzle: Puzzle): LogicResult {
   const N = size * size;
   const K = checkpoints.length;
   const start = checkpoints[0];
-  const end = checkpoints[K - 1];
   const ws = wallSet(puzzle);
 
   // Edges.
@@ -66,11 +66,16 @@ export function logicPass(puzzle: Puzzle): LogicResult {
   }
   const E = ea.length;
   const state = new Int8Array(E); // 0 unknown, 1 in, -1 out
+  // Free-end rules: the line ends on SOME cell after the last checkpoint. `need` is the upper bound
+  // on path edges per cell (1 for start / the deduced end, else 2); a cell that may be the end
+  // (the last checkpoint or any non-checkpoint) needs at least 1 until the end is known.
   const need = new Uint8Array(N).fill(2);
   need[start] = 1;
-  need[end] = 1;
   const cpIdx = new Int16Array(N).fill(-1);
   checkpoints.forEach((c, i) => (cpIdx[c] = i));
+  const canEnd = (c: number) => c !== start && (cpIdx[c] === -1 || cpIdx[c] === K - 1);
+  let end = -1; // deduced final cell
+  const lowerNeed = (c: number) => (c === start || c === end ? 1 : end === -1 && canEnd(c) ? 1 : 2);
 
   // Fragment bookkeeping (valid at fragment endpoints).
   const other = new Int32Array(N);
@@ -90,7 +95,7 @@ export function logicPass(puzzle: Puzzle): LogicResult {
     if (ox === y) return false; // loop
     const total = len[x] + len[y];
     const ends = new Set([ox, oy]);
-    if (ends.has(start) && ends.has(end) && total < N) return false;
+    if (end !== -1 && ends.has(start) && ends.has(end) && total < N) return false;
     // x or y being start/end with degree need 1 and already used is handled by degree rule
     const nx = near[x];
     const ny = near[y];
@@ -135,15 +140,27 @@ export function logicPass(puzzle: Puzzle): LogicResult {
         if (state[e] === 1) on++;
         else if (state[e] === 0) unk++;
       }
-      if (on > need[c] || on + unk < need[c]) {
+      let lo = lowerNeed(c);
+      if (on > need[c] || on + unk < lo) {
         contradiction = true;
         break;
+      }
+      if (lo === 1 && need[c] === 2 && on + unk === 1) {
+        // Only one way in and no way out: this cell is the end.
+        if (end !== -1 && end !== c) {
+          contradiction = true;
+          break;
+        }
+        end = c;
+        need[c] = 1;
+        lo = 1;
+        changed = true;
       }
       if (unk === 0) continue;
       if (on === need[c]) {
         for (const e of cellEdges[c]) if (state[e] === 0) state[e] = -1;
         changed = true;
-      } else if (on + unk === need[c]) {
+      } else if (on + unk === lo) {
         for (const e of cellEdges[c]) {
           if (state[e] !== 0) continue;
           const x = ea[e];

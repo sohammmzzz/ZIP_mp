@@ -52,7 +52,6 @@ function checkPrefix(puzzle: Puzzle, path: readonly number[], full: boolean): Va
   const cpIndex = new Map<number, number>();
   checkpoints.forEach((c, i) => cpIndex.set(c, i));
   const ws = wallSet(puzzle);
-  const lastCp = checkpoints.length - 1;
   const visited = new Uint8Array(total);
   let next = 0; // index of the next checkpoint to reach
 
@@ -72,7 +71,6 @@ function checkPrefix(puzzle: Puzzle, path: readonly number[], full: boolean): Va
     if (k !== undefined) {
       if (k !== next) return fail(`checkpoint ${k + 1} reached before checkpoint ${next + 1}`, i);
       next++;
-      if (k === lastCp && i !== total - 1) return fail('reached the last checkpoint before covering every cell', i);
     }
   }
   if (full) {
@@ -82,12 +80,18 @@ function checkPrefix(puzzle: Puzzle, path: readonly number[], full: boolean): Va
   return OK;
 }
 
+/**
+ * RULES (free end): the line starts on checkpoint 1, moves orthogonally without crossing walls,
+ * never revisits a cell, passes the checkpoints in increasing order and covers every cell. It may
+ * end on ANY cell once the last checkpoint has been passed (it does not have to end on it).
+ */
+
 /** Legal prefix: starts on checkpoint 1, adjacent wall-free steps, no revisits, checkpoints in order. */
 export function validatePartial(puzzle: Puzzle, path: readonly number[]): ValidationResult {
   return checkPrefix(puzzle, path, false);
 }
 
-/** Complete, legal solution: a legal prefix that covers every cell and ends on the last checkpoint. */
+/** Complete, legal solution: a legal prefix that covers every cell (so every checkpoint, in order). */
 export function validateSolution(puzzle: Puzzle, path: readonly number[]): ValidationResult {
   return checkPrefix(puzzle, path, true);
 }

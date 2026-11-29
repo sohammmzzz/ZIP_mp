@@ -19,7 +19,7 @@ export type BlockReason =
   | 'wall'
   | 'visited'
   | 'order' // would reach a checkpoint out of order
-  | 'past-end' // the last checkpoint ends the path
+  | 'past-end' // legacy (the line may now continue past the last checkpoint); never returned
   | 'out-of-bounds'
   | 'locked'; // completed or disabled
 
@@ -96,6 +96,8 @@ interface Snap {
 type Persisted = Omit<Snap, 'completed'>;
 
 const UNDO_CAP = 60;
+/** Max staleness of the sessionStorage copy while drawing (flushed early on pagehide / completion). */
+const PERSIST_MS = 250;
 
 export function puzzleSignature(p: Puzzle): string {
   return `${p.size}|${p.checkpoints.join(',')}|${p.walls.map((w) => `${w[0]}-${w[1]}`).join(',')}`;
@@ -159,19 +161,47 @@ export function useBoardState(opts: UseBoardStateOptions): BoardController {
     if (meta.current.sig !== snap.sig) meta.current = { pending: null, backtrackRun: false, sig: snap.sig };
   });
 
+  // Persistence is throttled (perf): a synchronous sessionStorage write + JSON of the path and undo
+  // stack on every step was main-thread work inside the pointer handler. Writes happen at most every
+  // PERSIST_MS, immediately on completion, and are flushed on pagehide / tab hidden / unmount, so a
+  // refresh still restores the board.
+  const persistQ = useRef<{ key: string; st: Snap } | null>(null);
+  const persistT = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushPersist = useCallback(() => {
+    if (persistT.current) clearTimeout(persistT.current);
+    persistT.current = null;
+    const q = persistQ.current;
+    persistQ.current = null;
+    if (!q) return;
+    session.set<Persisted>(q.key, {
+      sig: q.st.sig,
+      path: q.st.path,
+      undo: q.st.undo.slice(-20),
+      backtracks: q.st.backtracks,
+      hintsUsed: q.st.hintsUsed,
+    });
+  }, []);
   const persist = useCallback(
     (st: Snap) => {
       if (!persistKey) return;
-      session.set<Persisted>(persistKey, {
-        sig: st.sig,
-        path: st.path,
-        undo: st.undo.slice(-20),
-        backtracks: st.backtracks,
-        hintsUsed: st.hintsUsed,
-      });
+      persistQ.current = { key: persistKey, st };
+      if (st.completed) flushPersist();
+      else if (!persistT.current) persistT.current = setTimeout(flushPersist, PERSIST_MS);
     },
-    [persistKey],
+    [persistKey, flushPersist],
   );
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') flushPersist();
+    };
+    window.addEventListener('pagehide', flushPersist);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('pagehide', flushPersist);
+      document.removeEventListener('visibilitychange', onVis);
+      flushPersist();
+    };
+  }, [flushPersist]);
 
   /** Commit a new path: undo snapshot, counters, completion check, persistence, re-render. */
   const commit = useCallback(
@@ -230,7 +260,7 @@ export function useBoardState(opts: UseBoardStateOptions): BoardController {
         return { ok: false, reason: 'wall', cell, wall: end < cell ? [end, cell] : [cell, end] };
       }
       if (path.includes(cell)) return { ok: false, reason: 'visited', cell };
-      if (geo.cpIndex[end] === geo.last) return { ok: false, reason: 'past-end', cell };
+      // Free-end rules: the line may continue past the last checkpoint to cover the remaining cells.
       const k = geo.cpIndex[cell];
       if (k >= 0 && k !== reachedOf(path)) return { ok: false, reason: 'order', cell };
       return { ok: true, kind: 'extend', cell, checkpoint: k >= 0 ? k : undefined };

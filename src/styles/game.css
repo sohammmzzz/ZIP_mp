@@ -6,12 +6,18 @@
 
 /* ───────────────────────── board ───────────────────────── */
 
-/* The cream tray the oat cells sit in: a soft lift so the board reads as an object. */
-.zip-board {
-  filter: drop-shadow(0 10px 18px rgb(var(--scrim) / 0.1));
+/* The cream tray the oat cells sit in: a soft lift so the board reads as an object.
+ * A static box-shadow on an element behind the svg (Board.tsx sizes it to the tray rect), NOT a
+ * `filter: drop-shadow()` on the svg: a filter re-blurs the whole board on every repaint, i.e. on
+ * every frame of drawing, which janks mid-range phones. Same offset/blur/colour as before. */
+.zip-board-shadow {
+  position: absolute;
+  pointer-events: none;
+  box-shadow: 0 10px 18px rgb(var(--scrim) / 0.1);
+  transition: opacity 300ms var(--ease-standard);
 }
-.zip-board.is-faded {
-  filter: none;
+.zip-board-shadow.is-faded {
+  opacity: 0;
 }
 
 /* Next checkpoint: a slow, low-amplitude ring (wayfinding, not decoration). */

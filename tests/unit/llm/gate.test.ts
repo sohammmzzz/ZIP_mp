@@ -77,8 +77,8 @@ describe('gate', () => {
 
   it('bad path and unsolvable puzzle → invalid_path with a coordinate-level explanation', async () => {
     const broken = snake.slice(0, N - 1).concat(snake[0]); // repeats the first cell
-    // end checkpoint on the wrong checkerboard colour (25 cells: start and end must share a colour) → no solution
-    const out = await runGate({ text: freeform(broken, [0, 1]), mode: 'freeform', size: SIZE, difficulty: 'easy' });
+    // start on the minority colour of the 5x5 board (a 25-cell path must start on the majority colour) → no solution
+    const out = await runGate({ text: freeform(broken, [1, 0]), mode: 'freeform', size: SIZE, difficulty: 'easy' });
     expect(out.ok).toBe(false);
     if (out.ok) return;
     expect(['invalid_path', 'unsolvable']).toContain(out.outcome);

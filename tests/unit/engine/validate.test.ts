@@ -69,7 +69,9 @@ describe('validatePartial', () => {
   it('rejects reaching a later checkpoint first', () => {
     expect(validatePartial({ size: 3, checkpoints: [0, 5, 1, 8], walls: [] }, [0, 1]).ok).toBe(false);
   });
-  it('rejects reaching the final checkpoint early', () => {
-    expect(validatePartial({ size: 3, checkpoints: [0, 2], walls: [] }, [0, 1, 2]).ok).toBe(false);
+  it('allows continuing past the final checkpoint (free end)', () => {
+    const p = { size: 3, checkpoints: [0, 2], walls: [] as [number, number][] };
+    expect(validatePartial(p, [0, 1, 2, 5]).ok).toBe(true);
+    expect(validateSolution(p, [0, 1, 2, 5, 4, 3, 6, 7, 8]).ok).toBe(true);
   });
 });

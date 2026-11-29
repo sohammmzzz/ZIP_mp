@@ -7,11 +7,13 @@ import type { ChatMessage } from '../provider';
 import { candidateWalls } from '../schema';
 import { bandGuide } from '@/server/levels/bands';
 
-export const PROMPT_VERSION = 'v1';
+/** v1.1: free-end rules (the path may continue past the last checkpoint). */
+export const PROMPT_VERSION = 'v1.1';
 
 const RULES = `Puzzle "Zip": an n x n grid. Numbered checkpoints 1..K sit on some cells; walls block movement between some orthogonally adjacent cells.
-The player draws ONE path that starts on checkpoint 1, moves only up/down/left/right (never through a wall), visits EVERY cell exactly once, passes the checkpoints in increasing order and ends on checkpoint K.
-A good level has EXACTLY ONE solution. Coordinates are (row, col), 0-based, row 0 = top.`;
+The player draws ONE path that starts on checkpoint 1, moves only up/down/left/right (never through a wall), visits EVERY cell exactly once and passes the checkpoints in increasing order.
+IMPORTANT: the path does NOT have to stop on checkpoint K. After reaching K it may keep going through any cells still unvisited, so ANY full path that covers every cell with checkpoints in order is accepted.
+A good level has EXACTLY ONE such path. Put checkpoint K on the path's last cell and make sure no route can pass through K and finish elsewhere (e.g. K in a corner or dead end, or walls that stop the path continuing past K). Coordinates are (row, col), 0-based, row 0 = top.`;
 
 export const SYSTEM_PROMPT = `You are a careful puzzle designer for "Zip"-style path puzzles. You reply with a single JSON object only, no prose.`;
 

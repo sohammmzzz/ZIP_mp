@@ -1,5 +1,5 @@
 import type { Puzzle, Solution } from './types';
-import { validatePuzzleShape } from './validate';
+import { validatePartial, validatePuzzleShape } from './validate';
 import { wallKey, wallSet } from './grid';
 
 /** Default node budget. A 7x7 uniqueness check typically needs a few hundred to a few thousand nodes. */
@@ -24,16 +24,28 @@ export interface CountResult {
   second?: Solution;
 }
 
+export interface CountOptions {
+  /**
+   * Only count solutions that begin with this legal prefix (e.g. the player's current line).
+   * An illegal prefix yields count 0.
+   */
+  prefix?: readonly number[];
+}
+
 /**
- * Counts solutions up to `limit` with a pruned DFS.
+ * Counts solutions up to `limit` with a pruned DFS, under the FREE-END rules (see validate.ts):
+ * start on checkpoint 1, checkpoints in order, cover every cell, end on any cell once the last
+ * checkpoint has been passed.
  *
  * Pruning:
- *  - ordered checkpoints: only the next checkpoint may be entered; the last one only as the final cell;
- *  - checkerboard parity of the end cell (static);
+ *  - ordered checkpoints: only the next checkpoint may be entered;
  *  - Manhattan reachability of the next checkpoint within the remaining cell budget;
- *  - dead ends: any unvisited non-end cell with < 2 free neighbours kills the branch;
- *  - forced moves: a non-end neighbour of the head with exactly 2 free neighbours (head + one)
- *    must be entered now; two such neighbours kill the branch;
+ *  - dead ends: an unvisited cell with no free neighbour kills the branch; a cell with exactly one
+ *    free neighbour can only be the final cell, so at most one may exist, and it may not be a
+ *    checkpoint other than the last;
+ *  - forced moves: a head neighbour with one onward exit that is skipped now becomes a dead end
+ *    (= the final cell). So with the final cell already pinned it must be entered now (two such
+ *    neighbours kill the branch); without a pinned end, three such neighbours kill the branch;
  *  - connectivity: all unvisited cells must be reachable from the head, and the next checkpoint must be
  *    reachable without passing through a later checkpoint;
  *  - move ordering: fewest onward exits first (Warnsdorff);
@@ -43,6 +55,7 @@ export function countSolutions(
   puzzle: Puzzle,
   limit = 2,
   budget: number = DEFAULT_SOLVER_BUDGET,
+  opts: CountOptions = {},
 ): CountResult {
   const none: CountResult = { count: 0, exhausted: false, nodes: 0, branches: 0 };
   if (!validatePuzzleShape(puzzle).ok) return none;
@@ -51,13 +64,6 @@ export function countSolutions(
   const cps = puzzle.checkpoints;
   const K = cps.length;
   const start = cps[0];
-  const end = cps[K - 1];
-
-  // Static parity: path of N cells alternates colours.
-  const colour = (c: number) => ((Math.floor(c / size) + (c % size)) & 1);
-  if ((colour(start) ^ ((N - 1) & 1)) !== colour(end)) return none;
-  // Each checkpoint k must be reachable at some step with matching parity: always true individually,
-  // but checkpoint k must be at a step >= k. Fine — handled by search.
 
   // Open adjacency in flat arrays.
   const ws = wallSet(puzzle);
@@ -91,6 +97,8 @@ export function countSolutions(
   const queue = new Int16Array(N);
   const deferred = new Int16Array(N);
   const freeDeg = new Uint8Array(N);
+  /** Set by feasible(): the cell pinned as the final cell by a dead end, or -1. */
+  let pinnedEnd = -1;
 
   let count = 0;
   let first: Solution | undefined;
@@ -106,12 +114,15 @@ export function countSolutions(
   /** returns false if the position is dead */
   function feasible(cur: number, depth: number, k: number): boolean {
     const remaining = N - depth;
-    // Manhattan reachability of next checkpoint.
-    const target = cps[k];
-    const md = Math.abs(rowOf[cur] - rowOf[target]) + Math.abs(colOf[cur] - colOf[target]);
-    if (md > remaining) return false;
+    const target = k < K ? cps[k] : -1;
+    if (target !== -1) {
+      // Manhattan reachability of next checkpoint.
+      const md = Math.abs(rowOf[cur] - rowOf[target]) + Math.abs(colOf[cur] - colOf[target]);
+      if (md > remaining) return false;
+    }
 
     // Free degrees and dead ends.
+    pinnedEnd = -1;
     for (let u = 0; u < N; u++) {
       if (visited[u]) continue;
       let f = 0;
@@ -123,7 +134,10 @@ export function countSolutions(
       freeDeg[u] = f;
       if (f < 2) {
         if (f === 0) return false;
-        if (u !== end) return false;
+        // u can be entered but never left: it must be the final cell.
+        if (pinnedEnd !== -1) return false;
+        if (cpIdx[u] !== -1 && cpIdx[u] < K - 1) return false;
+        pinnedEnd = u;
       }
     }
 
@@ -135,7 +149,7 @@ export function countSolutions(
     let reached = 0;
     mark[cur] = stamp;
     queue[qt++] = cur;
-    let targetReached = false;
+    let targetReached = target === -1;
     // Phase 1: do not expand through later checkpoints (they cannot be passed before `target`).
     while (qh < qt) {
       const x = queue[qh++];
@@ -169,7 +183,7 @@ export function countSolutions(
 
   function dfs(cur: number, depth: number, k: number): void {
     if (depth === N) {
-      // entry rules guarantee cur === end and all checkpoints visited
+      // every cell covered and checkpoints only ever entered in order ⇒ a solution
       count++;
       const sol = Array.from(path);
       if (count === 1) first = sol;
@@ -181,6 +195,7 @@ export function countSolutions(
       return;
     }
     if (!feasible(cur, depth, k)) return;
+    const pinned = pinnedEnd;
 
     // Gather candidates.
     const base = depth * 4;
@@ -193,10 +208,11 @@ export function countSolutions(
       if (visited[v]) continue;
       const ci = cpIdx[v];
       if (ci !== -1 && ci !== k) continue;
-      if (v === end && depth + 1 !== N) continue;
       // onward exits (excluding cur)
       const onward = freeDeg[v] - 1;
-      if (v !== end && onward === 1) {
+      // a cell with no onward exit can only be entered as the very last cell
+      if (onward === 0 && depth + 1 !== N) continue;
+      if (onward === 1) {
         forcedCount++;
         forced = v;
       }
@@ -204,11 +220,14 @@ export function countSolutions(
       candKey[base + nc] = onward;
       nc++;
     }
-    if (forcedCount > 1) return;
-    if (forcedCount === 1) {
-      candBuf[base] = forced;
-      nc = 1;
-    } else if (nc > 1) {
+    if (pinned !== -1) {
+      if (forcedCount > 1) return;
+      if (forcedCount === 1) {
+        candBuf[base] = forced;
+        nc = 1;
+      }
+    } else if (forcedCount > 2) return;
+    if (nc > 1) {
       // insertion sort by onward exits
       for (let a = 1; a < nc; a++) {
         const v = candBuf[base + a];
@@ -234,10 +253,16 @@ export function countSolutions(
     }
   }
 
-  visited[start] = 1;
-  path[0] = start;
-  if (K === 1) return none;
-  dfs(start, 1, 1);
+  if (K < 2) return none;
+  const prefix = opts.prefix && opts.prefix.length ? opts.prefix : [start];
+  if (!validatePartial(puzzle, prefix).ok) return none;
+  let k = 0;
+  for (let i = 0; i < prefix.length; i++) {
+    visited[prefix[i]] = 1;
+    path[i] = prefix[i];
+    if (cpIdx[prefix[i]] !== -1) k++;
+  }
+  dfs(prefix[prefix.length - 1], prefix.length, k);
 
   const res: CountResult = { count: Math.min(count, limit), exhausted: aborted, nodes, branches };
   if (first) res.first = first;
@@ -255,4 +280,14 @@ export function solve(puzzle: Puzzle, budget: number = DEFAULT_SOLVER_BUDGET): S
 export function isUnique(puzzle: Puzzle, budget: number = DEFAULT_SOLVER_BUDGET): boolean {
   const r = countSolutions(puzzle, 2, budget);
   return r.count === 1 && !r.exhausted;
+}
+
+/** A full solution that starts with `prefix`, or null if it can't be completed (or the budget ran out). */
+export function completeFrom(
+  puzzle: Puzzle,
+  prefix: readonly number[],
+  budget: number = DEFAULT_SOLVER_BUDGET,
+): Solution | null {
+  const r = countSolutions(puzzle, 1, budget, { prefix });
+  return r.first ?? null;
 }
