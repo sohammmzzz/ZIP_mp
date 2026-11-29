@@ -17,6 +17,7 @@ import type { PhaseInfo } from '@/games/path/match/matchMachine';
 import { matchKeys, useMatchStore } from '@/games/path/match/matchStore';
 import type { MatchChannelApi } from '@/games/path/match/useMatchChannel';
 import type { MatchSnapshot, RoundView } from '@/games/path/match/types';
+import { KNOT_PATH } from '@/components/brand/Can';
 import { dur, ease, spring } from '@/styles/motion';
 import { FootTapCan, PartnerProgress, PokeBar, WaitingDots } from './bits';
 import { MatchHeader, roundTitle } from './MatchHeader';
@@ -76,7 +77,6 @@ function PendingBoard({ snap, round }: { snap: MatchSnapshot; round: RoundView }
 
 function RaceBoard({ snap, info, channel, round, puzzle, partnerPct }: Props & { round: RoundView; puzzle: Puzzle; partnerPct: number }) {
   const toast = useToast();
-  const reduce = useReducedMotion();
   const dispatch = useMatchStore((s) => s.dispatch);
   const [go, setGo] = useState(() => serverNow() >= round.startsAt);
   const [showCountdown] = useState(() => serverNow() < round.startsAt);
@@ -244,36 +244,6 @@ function RaceBoard({ snap, info, channel, round, puzzle, partnerPct }: Props & {
         </AnimatePresence>
       </div>
 
-      {/* partner finished banner (§3.3 #9) */}
-      <div className="relative h-0">
-        <AnimatePresence>
-          {partnerDone && solving && (
-            <m.div
-              key="banner"
-              className="absolute inset-x-3 top-0 z-20 flex items-center gap-2 rounded-2xl bg-surface px-4 py-2.5 shadow-lift ring-1 ring-line/70"
-              initial={reduce ? { opacity: 0 } : { opacity: 0, y: -16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: dur.gentle, ease: ease.enter }}
-              role="status"
-            >
-              <m.span
-                className="text-[20px] leading-none"
-                aria-hidden
-                initial={false}
-                animate={reduce ? undefined : { y: [0, -4, 0] }}
-                transition={{ duration: 0.36, delay: dur.gentle, ease: ease.standard }}
-              >
-                {snap.partner.emoji}
-              </m.span>
-              <span className="text-[14px] leading-snug text-ink">
-                {snap.partner.displayName} finished in {partnerTime} · keep going or give up
-              </span>
-            </m.div>
-          )}
-        </AnimatePresence>
-      </div>
-
       <div className="flex flex-1 items-center justify-center px-2">
         <div className={cx(BOARD_CLS, 'relative')}>
           <Board
@@ -288,14 +258,32 @@ function RaceBoard({ snap, info, channel, round, puzzle, partnerPct }: Props & {
         </div>
       </div>
 
-      <div className="pt-2">
-        <PartnerProgress
-          emoji={snap.partner.emoji}
-          name={snap.partner.displayName}
-          pct={partnerPct}
-          done={partnerDone}
-          label={partnerDone ? `✓ ${partnerTime}` : partner?.status === 'gave_up' || partner?.status === 'timeout' ? 'out' : undefined}
-        />
+      {/*
+        Partner strip. A fixed-height slot: when your person finishes, the progress row turns into a
+        card in place, so nothing covers the board and the board never moves under a finger mid-drag.
+      */}
+      <div className="relative flex h-[60px] items-center pt-2">
+        <AnimatePresence initial={false} mode="popLayout">
+          {partnerDone && solving ? (
+            <PartnerDoneCard
+              key="done"
+              emoji={snap.partner.emoji}
+              name={snap.partner.displayName}
+              time={partnerTime}
+              canGiveUp={info.canGiveUp}
+            />
+          ) : (
+            <m.div key="bar" className="w-full" exit={{ opacity: 0 }} transition={{ duration: dur.quick }}>
+              <PartnerProgress
+                emoji={snap.partner.emoji}
+                name={snap.partner.displayName}
+                pct={partnerPct}
+                done={partnerDone}
+                label={partnerDone ? `✓ ${partnerTime}` : partner?.status === 'gave_up' || partner?.status === 'timeout' ? 'out' : undefined}
+              />
+            </m.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {solving && !info.timeUp ? (
@@ -351,6 +339,50 @@ function RaceBoard({ snap, info, channel, round, puzzle, partnerPct }: Props & {
         </div>
       </Sheet>
     </>
+  );
+}
+
+/**
+ * Shown in the partner strip once your person has finished and you're still solving: who, their
+ * time, and that finishing still scores (score = 1000 × fastest / yours). It slides up in place,
+ * the can hops once, and the phone gives one soft buzz where vibration exists.
+ */
+function PartnerDoneCard({ emoji, name, time, canGiveUp }: { emoji: string; name: string; time: string | null; canGiveUp: boolean }) {
+  const reduce = useReducedMotion();
+  useEffect(() => {
+    haptic('checkpoint');
+  }, []);
+  return (
+    <m.div
+      className="mx-3 flex w-full items-center gap-3 rounded-2xl bg-them-soft px-3.5 py-2 ring-1 ring-them/40"
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.97 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0 }}
+      transition={reduce ? { duration: dur.quick } : spring.soft}
+      role="status"
+      aria-live="polite"
+    >
+      <m.span
+        className="grid size-9 shrink-0 place-items-center rounded-full bg-surface text-[20px] leading-none shadow-soft"
+        aria-hidden
+        initial={false}
+        animate={reduce ? undefined : { y: [0, -6, 0, -2, 0] }}
+        transition={{ duration: 0.6, delay: 0.15, ease: ease.standard }}
+      >
+        {emoji}
+      </m.span>
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block truncate text-[14px] text-ink">
+          <span className="font-medium">{name}</span> tied off in <span className="tabular font-medium text-them-ink">{time}</span>
+        </span>
+        <span className="block truncate text-[12px] text-muted">
+          {canGiveUp ? 'keep going, a finish still scores. or let it go below.' : 'keep going, a finish still scores.'}
+        </span>
+      </span>
+      <svg viewBox="-6 -7 12 11" className="size-4 shrink-0 overflow-visible" aria-hidden>
+        <path d={KNOT_PATH} fill="var(--them)" stroke="var(--them)" strokeWidth={1.2} />
+      </svg>
+    </m.div>
   );
 }
 

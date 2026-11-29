@@ -7,7 +7,8 @@
  *  - pressing an earlier path cell truncates to it and keeps drawing from there
  *  - pressing a free neighbour of the end extends immediately
  *  - drag across cells; fast drags that skip cells are walked one cell at a time
- *  - dragging onto the previous cell backtracks; onto an earlier path cell truncates
+ *  - dragging back along the line (onto the cell behind the head) backtracks; dragging across any
+ *    other part of the line is ignored, so an accidental crossing never loses progress
  *  - illegal moves (wall / not adjacent / revisit / checkpoint out of order) → onBlocked (nudge + haptic)
  *  - keyboard: arrows extend/backtrack, Backspace backtracks, Ctrl/Cmd+Z undoes
  *
@@ -79,6 +80,8 @@ export function usePathInput({ svgRef, geometry, controller, disabled, onBlocked
     /** Set by scroll / resize listeners; the next move re-measures (one layout read). */
     stale: boolean;
     lastCell: number;
+    /** The finger crossed the line away from the head; drawing resumes when it returns to the head. */
+    detached: boolean;
     lastBlockCell: number;
     lastBlockAt: number;
   } | null>(null);
@@ -127,12 +130,35 @@ export function usePathInput({ svgRef, geometry, controller, disabled, onBlocked
       const path = c.getPath();
       if (path.length === 0) return;
       const end = path[path.length - 1];
-      if (target === end) return;
+      const d = drag.current;
+      if (target === end) {
+        if (d) d.detached = false;
+        return;
+      }
       const idx = path.indexOf(target);
+      if (d?.detached && idx < 0) {
+        // The finger wandered off over the line. Don't auto-walk the head across the board to
+        // wherever it is now; pick up again only once it's back on (or right next to) the head.
+        const er = Math.floor(end / g.size);
+        const tr0 = Math.floor(target / g.size);
+        if (Math.abs(er - tr0) + Math.abs((end % g.size) - (target % g.size)) !== 1) return;
+        const r = c.check(target);
+        if (r.ok) {
+          d.detached = false;
+          moved(c.step(target));
+        }
+        return;
+      }
       if (idx >= 0) {
-        // Back onto the path: previous cell = backtrack, earlier = truncate.
-        const r = idx === path.length - 2 ? c.backtrack() : c.truncateTo(idx);
-        moved(r);
+        // Back onto the line mid-drag. Only RETRACING undoes: the cell just behind the head steps
+        // back one, and a fast retrace that skipped that cell (path[len-3] is never a neighbour of
+        // the head, so the finger must have come back over path[len-2]) steps back two. Crossing
+        // any other part of the line does nothing, so a slip near the end can't wipe a long line.
+        // To cut back on purpose: press an earlier cell (pointer down), undo, or retrace.
+        if (idx === path.length - 2 || idx === path.length - 3) {
+          moved(idx === path.length - 2 ? c.backtrack() : c.truncateTo(idx));
+          if (d) d.detached = false;
+        } else if (d) d.detached = true;
         return;
       }
       // Walk toward the target one orthogonal cell at a time (fast drags skip cells).
@@ -213,7 +239,7 @@ export function usePathInput({ svgRef, geometry, controller, disabled, onBlocked
         }
       }
       if (draw) {
-        drag.current = { id: e.pointerId, rect, stale: false, lastCell: cell, lastBlockCell: -1, lastBlockAt: 0 };
+        drag.current = { id: e.pointerId, rect, stale: false, lastCell: cell, detached: false, lastBlockCell: -1, lastBlockAt: 0 };
         try {
           svg.setPointerCapture(e.pointerId);
         } catch {
